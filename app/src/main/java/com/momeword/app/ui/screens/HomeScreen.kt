@@ -166,7 +166,8 @@ fun HomeScreen(
                     Text(
                         text = "连续 ${dashboard?.streakDays ?: 0} 天",
                         style = MaterialTheme.typography.labelSmall,
-                        color = palette.inkSecondary
+                        color = palette.accentWarm,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "|",
@@ -390,7 +391,7 @@ fun HomeScreen(
                         Icon(
                             Icons.Outlined.RecordVoiceOver,
                             contentDescription = null,
-                            tint = palette.accent,
+                            tint = palette.accentWarm,
                             modifier = Modifier.size(19.dp)
                         )
                         Spacer(Modifier.width(10.dp))
@@ -476,10 +477,10 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(palette.accentSoft)
+                                .background(palette.accentWarmSoft)
                                 .padding(horizontal = 11.dp, vertical = 7.dp)
                         ) {
-                            Text("切换 / 选书", style = MaterialTheme.typography.labelSmall, color = palette.accent)
+                            Text("切换 / 选书", style = MaterialTheme.typography.labelSmall, color = palette.accentWarm)
                         }
                     }
                     if ((activeBook?.totalWords ?: 0) == 0) {
@@ -491,7 +492,7 @@ fun HomeScreen(
                                 .clip(RoundedCornerShape(13.dp))
                                 .background(
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFF0EA5E9), Color(0xFF6366F1), Color(0xFFA855F7))
+                                        listOf(palette.accent, palette.accentWarm)
                                     )
                                 ),
                             contentAlignment = Alignment.Center
@@ -561,7 +562,7 @@ fun HomeScreen(
                 Spacer(Modifier.height(20.dp))
                 LiquidGlassSurface(
                     cornerRadius = 20.dp,
-                    borderAccent = palette.accent,
+                    borderAccent = palette.accentPlum,
                     elevation = 6.dp,
                     onClick = onOpenAiSettings,
                     modifier = Modifier.fillMaxWidth()
@@ -580,7 +581,7 @@ fun HomeScreen(
                             Icon(
                                 Icons.Outlined.AutoAwesome,
                                 contentDescription = null,
-                                tint = palette.accent,
+                                tint = palette.accentPlum,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(12.dp))
@@ -600,7 +601,7 @@ fun HomeScreen(
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowForward,
                             contentDescription = null,
-                            tint = palette.accent,
+                            tint = palette.accentPlum,
                             modifier = Modifier.size(18.dp)
                         )
                     }

@@ -1016,7 +1016,7 @@ private fun StudyCardBody(
                         Spacer(Modifier.height(10.dp))
                         LiquidGlassSurface(
                             cornerRadius = 20.dp,
-                            borderAccent = palette.accent,
+                            borderAccent = palette.accentPlum,
                             elevation = 6.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1027,7 +1027,7 @@ private fun StudyCardBody(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        FourPointStarVector(size = 14.dp, color = palette.accent)
+                                        FourPointStarVector(size = 14.dp, color = palette.accentPlum)
                                         Spacer(Modifier.width(7.dp))
                                         Text(
                                             text = cachedAssociation.mnemonicTitle.ifBlank { "词根辨析与趣味巧记" },

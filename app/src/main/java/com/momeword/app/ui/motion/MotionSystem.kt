@@ -127,10 +127,10 @@ fun DiagonalWipeContainer(
                 clipPath(maskPath) {
                     this@drawWithContent.drawContent()
                 }
-                // Razor-sharp 1.5px luminous leading edge line along the cut
+                // Razor-sharp 1.5px luminous warm champagne-gold leading edge line along the cut
                 if (clamped in 0.02f..0.97f) {
                     drawLine(
-                        color = Color(0x9938BDF8),
+                        color = Color(0xB3E2B770),
                         start = Offset(sweepX, 0f),
                         end = Offset(sweepX - slant, size.height),
                         strokeWidth = 2.2f

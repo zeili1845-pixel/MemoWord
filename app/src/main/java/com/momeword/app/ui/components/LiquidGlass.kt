@@ -37,10 +37,10 @@ fun LiquidGlassAmbientBackdrop(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.fillMaxSize()) {
         drawRect(color = palette.background)
         if (palette.isDark) {
-            // Subtle abyssal cyan + soft twilight violet ambient washes
+            // Refined warm champagne gold + serene celadon jade + dusk plum ambient washes
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x2038BDF8), Color.Transparent),
+                    colors = listOf(Color(0x1CE2B770), Color.Transparent),
                     center = Offset(size.width * 0.88f, size.height * 0.10f),
                     radius = size.width * 0.85f
                 ),
@@ -49,32 +49,50 @@ fun LiquidGlassAmbientBackdrop(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x18818CF8), Color.Transparent),
-                    center = Offset(size.width * 0.12f, size.height * 0.78f),
-                    radius = size.width * 0.80f
-                ),
-                radius = size.width * 0.80f,
-                center = Offset(size.width * 0.12f, size.height * 0.78f)
-            )
-        } else {
-            // Soft daylight glacier-blue + warm pearl ambient washes
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x1E38BDF8), Color.Transparent),
-                    center = Offset(size.width * 0.86f, size.height * 0.08f),
+                    colors = listOf(Color(0x1A4DB8A8), Color.Transparent),
+                    center = Offset(size.width * 0.10f, size.height * 0.78f),
                     radius = size.width * 0.82f
                 ),
                 radius = size.width * 0.82f,
-                center = Offset(size.width * 0.86f, size.height * 0.08f)
+                center = Offset(size.width * 0.10f, size.height * 0.78f)
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x16818CF8), Color.Transparent),
-                    center = Offset(size.width * 0.10f, size.height * 0.82f),
-                    radius = size.width * 0.78f
+                    colors = listOf(Color(0x12A896E6), Color.Transparent),
+                    center = Offset(size.width * 0.50f, size.height * 0.44f),
+                    radius = size.width * 0.65f
                 ),
-                radius = size.width * 0.78f,
+                radius = size.width * 0.65f,
+                center = Offset(size.width * 0.50f, size.height * 0.44f)
+            )
+        } else {
+            // Soft warm champagne-silk + botanical celadon + whisper of dusty plum daylight washes
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x22DFB97A), Color.Transparent),
+                    center = Offset(size.width * 0.88f, size.height * 0.08f),
+                    radius = size.width * 0.82f
+                ),
+                radius = size.width * 0.82f,
+                center = Offset(size.width * 0.88f, size.height * 0.08f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x182A8A7E), Color.Transparent),
+                    center = Offset(size.width * 0.10f, size.height * 0.82f),
+                    radius = size.width * 0.80f
+                ),
+                radius = size.width * 0.80f,
                 center = Offset(size.width * 0.10f, size.height * 0.82f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x107E6BA8), Color.Transparent),
+                    center = Offset(size.width * 0.18f, size.height * 0.24f),
+                    radius = size.width * 0.58f
+                ),
+                radius = size.width * 0.58f,
+                center = Offset(size.width * 0.18f, size.height * 0.24f)
             )
         }
     }
@@ -98,41 +116,41 @@ fun LiquidGlassSurface(
     val shape = RoundedCornerShape(cornerRadius)
 
     val baseFill = tintColor ?: if (palette.isDark) {
-        Color(0xB813212C)
+        Color(0xBF171B1F)
     } else {
-        Color(0xCCFFFFFF)
+        Color(0xD4FDFBF7)
     }
 
-    val specularTop = if (palette.isDark) Color(0x28FFFFFF) else Color(0xCCFFFFFF)
-    val specularBottom = if (palette.isDark) Color(0x1238BDF8) else Color(0x140A66C2)
+    val specularTop = if (palette.isDark) Color(0x24FFFFFF) else Color(0xD8FFFFFF)
+    val specularBottom = if (palette.isDark) Color(0x12E2B770) else Color(0x14B5762C)
 
     val rimBrush = if (borderAccent != null) {
         Brush.linearGradient(
             colors = listOf(
-                borderAccent.copy(alpha = 0.75f),
+                borderAccent.copy(alpha = 0.72f),
                 specularTop,
-                borderAccent.copy(alpha = 0.40f)
+                borderAccent.copy(alpha = 0.36f)
             )
         )
     } else if (palette.isDark) {
         Brush.linearGradient(
             colors = listOf(
-                Color(0x45FFFFFF),
-                Color(0x14FFFFFF),
-                Color(0x2E38BDF8)
+                Color(0x3EFFFFFF),
+                Color(0x12FFFFFF),
+                Color(0x24E2B770)
             )
         )
     } else {
         Brush.linearGradient(
             colors = listOf(
-                Color(0xEEFFFFFF),
-                Color(0x70DCE6F2),
-                Color(0x55B8CBE0)
+                Color(0xF2FFFFFF),
+                Color(0x75EAE3D6),
+                Color(0x55CFC5B4)
             )
         )
     }
 
-    val shadowColor = if (palette.isDark) Color(0x55000000) else Color(0x220F1F38)
+    val shadowColor = if (palette.isDark) Color(0x55000000) else Color(0x1F2C2418)
 
     Box(
         modifier = modifier

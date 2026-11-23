@@ -1,13 +1,20 @@
 package com.momeword.app.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,9 +54,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.momeword.app.domain.model.StudyCardItem
 import com.momeword.app.domain.model.TodayReviewedItemUi
@@ -229,8 +239,17 @@ fun MomeWordRoot(
                             if (reduced) {
                                 fadeIn(tween(60)) togetherWith fadeOut(tween(60))
                             } else {
-                                fadeIn(tween(220, easing = MotionTokens.EditorialExpoOut))
-                                    .togetherWith(fadeOut(tween(130)))
+                                val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                                (slideInHorizontally(
+                                    animationSpec = tween(280, easing = MotionTokens.EditorialExpoOut),
+                                    initialOffsetX = { (it * 0.16f).toInt() * direction }
+                                ) + fadeIn(tween(240, easing = MotionTokens.EditorialExpoOut)))
+                                    .togetherWith(
+                                        slideOutHorizontally(
+                                            animationSpec = tween(220, easing = MotionTokens.EditorialExpoOut),
+                                            targetOffsetX = { -(it * 0.12f).toInt() * direction }
+                                        ) + fadeOut(tween(140))
+                                    )
                             }
                         },
                         modifier = Modifier.fillMaxSize(),
@@ -572,49 +591,153 @@ fun MomeWordRoot(
 }
 
 @Composable
+private fun tabAccentColor(tab: PrimaryTab): Color {
+    val palette = MomeTheme.palette
+    return when (tab) {
+        PrimaryTab.HOME -> palette.accent           // Pine-Jade / Celadon
+        PrimaryTab.AI_CHAT -> palette.accentPlum    // Dusk Wisteria / Amethyst
+        PrimaryTab.SCHEDULE -> palette.accentWarm   // Burnished Champagne Bronze / Gold
+        PrimaryTab.SETTINGS -> palette.inkPrimary   // Editorial Charcoal / Moonlight Ink
+    }
+}
+
+@Composable
 private fun FloatingLiquidGlassBottomBar(
     currentTab: PrimaryTab,
     onSelectTab: (PrimaryTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = MomeTheme.palette
+    val reduced = rememberReducedMotionEnabled()
+    val tabs = PrimaryTab.entries
+    val selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0)
+    val activeAccent by animateColorAsState(
+        targetValue = tabAccentColor(currentTab),
+        animationSpec = tween(260),
+        label = "bottomBarAccent"
+    )
+
     LiquidGlassSurface(
         cornerRadius = 28.dp,
         elevation = 16.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
-            PrimaryTab.entries.forEach { tab ->
-                val selected = tab == currentTab
-                Column(
+            val slotWidth = maxWidth / tabs.size
+            val indicatorOffsetX by animateDpAsState(
+                targetValue = slotWidth * selectedIndex,
+                animationSpec = if (reduced) tween(1) else spring(
+                    dampingRatio = 0.84f,
+                    stiffness = 400f
+                ),
+                label = "bottomNavIndicatorSlide"
+            )
+
+            // Gliding Liquid Glass Active Capsule Pill
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffsetX)
+                    .width(slotWidth)
+                    .fillMaxHeight()
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = if (palette.isDark) {
+                                listOf(
+                                    activeAccent.copy(alpha = 0.24f),
+                                    activeAccent.copy(alpha = 0.13f)
+                                )
+                            } else {
+                                listOf(
+                                    Color.White.copy(alpha = 0.88f),
+                                    activeAccent.copy(alpha = 0.14f)
+                                )
+                            }
+                        )
+                    )
+                    .border(
+                        width = 0.85.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                if (palette.isDark) Color(0x55FFFFFF) else Color(0xEEFFFFFF),
+                                activeAccent.copy(alpha = 0.48f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(22.dp)
+                    )
+            ) {
+                // Subtle bottom luminous rail dash riding inside the sliding pill
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(if (selected) palette.accentSoft else Color.Transparent)
-                        .clickable { onSelectTab(tab) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.label,
-                        tint = if (selected) palette.accent else palette.inkTertiary,
-                        modifier = Modifier.size(21.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 3.dp)
+                        .width(16.dp)
+                        .height(2.5.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(activeAccent.copy(alpha = 0.78f))
+                )
+            }
+
+            // 4 Interactive Tab Items layered cleanly above the gliding glass capsule
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEach { tab ->
+                    val selected = tab == currentTab
+                    val targetColor = if (selected) tabAccentColor(tab) else palette.inkTertiary
+                    val contentColor by animateColorAsState(
+                        targetValue = targetColor,
+                        animationSpec = tween(220),
+                        label = "tabColor_${tab.name}"
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = tab.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) palette.accent else palette.inkTertiary
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 0.96f,
+                        animationSpec = if (reduced) tween(1) else spring(
+                            dampingRatio = 0.80f,
+                            stiffness = 460f
+                        ),
+                        label = "tabScale_${tab.name}"
                     )
+                    val interactionSource = remember { MutableInteractionSource() }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { onSelectTab(tab) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = contentColor,
+                            modifier = Modifier
+                                .size(21.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = contentColor
+                        )
+                    }
                 }
             }
         }
@@ -627,6 +750,25 @@ private fun LiquidGlassNavigationRail(
     onSelectTab: (PrimaryTab) -> Unit
 ) {
     val palette = MomeTheme.palette
+    val reduced = rememberReducedMotionEnabled()
+    val tabs = PrimaryTab.entries
+    val selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0)
+    val itemHeight = 58.dp
+    val itemSpacing = 12.dp
+    val activeAccent by animateColorAsState(
+        targetValue = tabAccentColor(currentTab),
+        animationSpec = tween(260),
+        label = "railAccent"
+    )
+    val indicatorOffsetY by animateDpAsState(
+        targetValue = (itemHeight + itemSpacing) * selectedIndex,
+        animationSpec = if (reduced) tween(1) else spring(
+            dampingRatio = 0.84f,
+            stiffness = 400f
+        ),
+        label = "railIndicatorSlideY"
+    )
+
     LiquidGlassSurface(
         cornerRadius = 26.dp,
         elevation = 10.dp,
@@ -637,42 +779,64 @@ private fun LiquidGlassNavigationRail(
             .width(82.dp)
             .fillMaxHeight()
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 18.dp, horizontal = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(vertical = 18.dp, horizontal = 8.dp)
         ) {
-            PrimaryTab.entries.forEach { tab ->
-                val selected = tab == currentTab
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (selected) palette.accentSoft else Color.Transparent)
-                        .border(
-                            width = if (selected) 0.75.dp else 0.dp,
-                            color = if (selected) palette.accent.copy(alpha = 0.45f) else Color.Transparent,
-                            shape = RoundedCornerShape(18.dp)
+            // Vertical sliding glass indicator pill
+            Box(
+                modifier = Modifier
+                    .offset(y = indicatorOffsetY)
+                    .fillMaxWidth()
+                    .height(itemHeight)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(activeAccent.copy(alpha = if (palette.isDark) 0.22f else 0.14f))
+                    .border(
+                        width = 0.85.dp,
+                        color = activeAccent.copy(alpha = 0.50f),
+                        shape = RoundedCornerShape(18.dp)
+                    )
+            )
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                tabs.forEach { tab ->
+                    val selected = tab == currentTab
+                    val contentColor by animateColorAsState(
+                        targetValue = if (selected) tabAccentColor(tab) else palette.inkTertiary,
+                        animationSpec = tween(220),
+                        label = "railColor_${tab.name}"
+                    )
+                    val interactionSource = remember { MutableInteractionSource() }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(itemHeight)
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { onSelectTab(tab) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp)
                         )
-                        .clickable { onSelectTab(tab) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.label,
-                        tint = if (selected) palette.accent else palette.inkTertiary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = tab.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) palette.accent else palette.inkTertiary
-                    )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = contentColor
+                        )
+                    }
                 }
             }
         }

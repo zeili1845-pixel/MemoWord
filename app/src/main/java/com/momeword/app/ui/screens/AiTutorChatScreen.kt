@@ -115,7 +115,7 @@ fun AiTutorChatScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FourPointStarVector(size = 18.dp, color = palette.accent)
+                FourPointStarVector(size = 18.dp, color = palette.accentPlum)
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
@@ -139,7 +139,7 @@ fun AiTutorChatScreen(
                     }
                 }
                 IconButton(onClick = onOpenAiConfig) {
-                    Icon(Icons.Outlined.Tune, contentDescription = "配置模型", tint = palette.accent)
+                    Icon(Icons.Outlined.Tune, contentDescription = "配置模型", tint = palette.accentPlum)
                 }
             }
         }
@@ -149,7 +149,7 @@ fun AiTutorChatScreen(
         // Explicit Live Learning-State Sync Bar (reminds user that AI can read their study progress & plan!)
         LiquidGlassSurface(
             cornerRadius = 18.dp,
-            borderAccent = if (includeStudyContext) palette.accent else null,
+            borderAccent = if (includeStudyContext) palette.accentPlum else null,
             elevation = 5.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -167,7 +167,7 @@ fun AiTutorChatScreen(
                     Icon(
                         Icons.Outlined.Psychology,
                         contentDescription = null,
-                        tint = if (includeStudyContext) palette.accent else palette.inkTertiary,
+                        tint = if (includeStudyContext) palette.accentPlum else palette.inkTertiary,
                         modifier = Modifier.size(19.dp)
                     )
                     Spacer(Modifier.width(10.dp))
@@ -193,7 +193,7 @@ fun AiTutorChatScreen(
                     onCheckedChange = onToggleStudyContext,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = palette.onAccent,
-                        checkedTrackColor = palette.accent,
+                        checkedTrackColor = palette.accentPlum,
                         uncheckedTrackColor = palette.hairlineStrong
                     )
                 )
@@ -210,7 +210,7 @@ fun AiTutorChatScreen(
             ) {
                 LiquidGlassSurface(
                     cornerRadius = 24.dp,
-                    borderAccent = palette.accent,
+                    borderAccent = palette.accentPlum,
                     elevation = 10.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -221,7 +221,7 @@ fun AiTutorChatScreen(
                         Icon(
                             Icons.Outlined.AutoAwesome,
                             contentDescription = null,
-                            tint = palette.accent,
+                            tint = palette.accentPlum,
                             modifier = Modifier.size(34.dp)
                         )
                         Spacer(Modifier.height(12.dp))
@@ -244,7 +244,7 @@ fun AiTutorChatScreen(
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFF0EA5E9), Color(0xFF6366F1), Color(0xFFA855F7))
+                                        listOf(palette.accentPlum, palette.accent)
                                     )
                                 )
                                 .clickable(onClick = onOpenAiConfig),
@@ -346,12 +346,12 @@ fun AiTutorChatScreen(
                             ) {
                                 Column(modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        FourPointStarVector(size = 12.dp, color = palette.accent)
+                                        FourPointStarVector(size = 12.dp, color = palette.accentPlum)
                                         Spacer(Modifier.width(6.dp))
                                         Text(
                                             text = "MomeWord AI",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = palette.accent
+                                            color = palette.accentPlum
                                         )
                                     }
                                     Spacer(Modifier.height(6.dp))

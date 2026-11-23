@@ -37,6 +37,10 @@ data class MomePalette(
     val accent: Color,
     val accentSoft: Color,
     val onAccent: Color,
+    val accentWarm: Color,
+    val accentWarmSoft: Color,
+    val accentPlum: Color,
+    val accentPlumSoft: Color,
     val ctaFill: Color,
     val ctaInk: Color,
     val safeGreen: Color,
@@ -54,68 +58,84 @@ data class MomePalette(
     val archivalGold: Color
 )
 
+/**
+ * Editorial Light Porcelain × Botanical Pine-Jade × Burnished Champagne Bronze × Dusk Plum.
+ * Eliminates sterile cold-blue monotony for warm, restful long-session reading comfort.
+ */
 val LightMomePalette = MomePalette(
     isDark = false,
-    background = Color(0xFFF4F5F7),
-    surface = Color(0xFFFFFFFF),
-    surfaceElevated = Color(0xFFFAFBFD),
-    surfaceSubtle = Color(0xFFECEFF4),
-    smokedOverlay = Color(0xEB10171F),
-    hairline = Color(0xFFDCE2EA),
-    hairlineStrong = Color(0xFFB7C2D0),
-    inkPrimary = Color(0xFF10161D),
-    inkSecondary = Color(0xFF4B5768),
-    inkTertiary = Color(0xFF7B8797),
-    watermark = Color(0x0D10161D),
-    accent = Color(0xFF0A66C2),
-    accentSoft = Color(0x140A66C2),
+    background = Color(0xFFF6F3EC),
+    surface = Color(0xFFFDFBF7),
+    surfaceElevated = Color(0xFFFFFFFF),
+    surfaceSubtle = Color(0xFFEEEAE0),
+    smokedOverlay = Color(0xEB15171A),
+    hairline = Color(0xFFE3DDD1),
+    hairlineStrong = Color(0xFFCBC3B4),
+    inkPrimary = Color(0xFF17191C),
+    inkSecondary = Color(0xFF535049),
+    inkTertiary = Color(0xFF868076),
+    watermark = Color(0x0C17191C),
+    accent = Color(0xFF1B6B63),           // Deep Botanical Pine-Jade
+    accentSoft = Color(0x161B6B63),
     onAccent = Color(0xFFFFFFFF),
-    ctaFill = Color(0xFF10161D),
-    ctaInk = Color(0xFFF6F8FA),
-    safeGreen = Color(0xFF0B805A),
-    safeGreenSoft = Color(0x160B805A),
-    warningAmber = Color(0xFFB46909),
-    warningAmberSoft = Color(0x18B46909),
-    dangerCrimson = Color(0xFFC8283E),
-    dangerCrimsonSoft = Color(0x16C8283E),
-    archivalGround = Color(0xFF0C141A),
-    archivalSurface = Color(0xFF131F28),
-    archivalInk = Color(0xFFEDF2F7),
-    archivalInkMuted = Color(0xFF93A5B4),
+    accentWarm = Color(0xFFB5762C),       // Burnished Champagne Bronze
+    accentWarmSoft = Color(0x1AB5762C),
+    accentPlum = Color(0xFF6B5A96),       // Muted Wisteria-Slate (AI signature)
+    accentPlumSoft = Color(0x166B5A96),
+    ctaFill = Color(0xFF1A1D21),
+    ctaInk = Color(0xFFF8F5EE),
+    safeGreen = Color(0xFF1D7A56),
+    safeGreenSoft = Color(0x161D7A56),
+    warningAmber = Color(0xFFB86B1A),
+    warningAmberSoft = Color(0x18B86B1A),
+    dangerCrimson = Color(0xFFB83B4B),
+    dangerCrimsonSoft = Color(0x16B83B4B),
+    archivalGround = Color(0xFF121518),
+    archivalSurface = Color(0xFF1B2024),
+    archivalInk = Color(0xFFF2EFE9),
+    archivalInkMuted = Color(0xFFA09C94),
     archivalHairline = Color(0x28FFFFFF),
-    archivalGold = Color(0xFFE6C88B)
+    archivalGold = Color(0xFFE2BE7E)
 )
 
+/**
+ * Obsidian Espresso-Graphite × Celadon Jade × Champagne Gold × Dusk Amethyst.
+ * Warm moonlight typography avoids harsh night-time blue glare.
+ */
 val DarkMomePalette = MomePalette(
     isDark = true,
-    background = Color(0xFF0A1116),
-    surface = Color(0xFF101A21),
-    surfaceElevated = Color(0xFF16242E),
-    surfaceSubtle = Color(0xFF132029),
-    smokedOverlay = Color(0xE60B141A),
-    hairline = Color(0xFF1E303C),
-    hairlineStrong = Color(0xFF334C5E),
-    inkPrimary = Color(0xFFEDF3F8),
-    inkSecondary = Color(0xFF95A8B8),
-    inkTertiary = Color(0xFF607484),
-    watermark = Color(0x0EEDF3F8),
-    accent = Color(0xFF38BDF8),
-    accentSoft = Color(0x1F38BDF8),
-    onAccent = Color(0xFF07131A),
-    ctaFill = Color(0xFFF3E9D7),
-    ctaInk = Color(0xFF10161D),
-    safeGreen = Color(0xFF34D399),
-    safeGreenSoft = Color(0x1E34D399),
-    warningAmber = Color(0xFFFBBF24),
-    warningAmberSoft = Color(0x22FBBF24),
-    dangerCrimson = Color(0xFFFB7185),
-    dangerCrimsonSoft = Color(0x20FB7185),
-    archivalGround = Color(0xFF070D11),
-    archivalSurface = Color(0xFF0F1920),
-    archivalInk = Color(0xFFF0F4F8),
-    archivalInkMuted = Color(0xFF8FA3B3),
+    background = Color(0xFF0E1012),
+    surface = Color(0xFF15191C),
+    surfaceElevated = Color(0xFF1C2126),
+    surfaceSubtle = Color(0xFF181D21),
+    smokedOverlay = Color(0xE80C0F12),
+    hairline = Color(0xFF272D34),
+    hairlineStrong = Color(0xFF3C444E),
+    inkPrimary = Color(0xFFF2EFE9),
+    inkSecondary = Color(0xFFA7A39A),
+    inkTertiary = Color(0xFF726F69),
+    watermark = Color(0x0EF2EFE9),
+    accent = Color(0xFF4DB8A8),           // Luminous Celadon Jade
+    accentSoft = Color(0x204DB8A8),
+    onAccent = Color(0xFF0A1715),
+    accentWarm = Color(0xFFE2B770),       // Warm Champagne Gold
+    accentWarmSoft = Color(0x20E2B770),
+    accentPlum = Color(0xFFA896E6),       // Soft Dusk Amethyst (AI signature)
+    accentPlumSoft = Color(0x20A896E6),
+    ctaFill = Color(0xFFEFE6D5),
+    ctaInk = Color(0xFF14171A),
+    safeGreen = Color(0xFF48CE98),
+    safeGreenSoft = Color(0x1E48CE98),
+    warningAmber = Color(0xFFF0B45A),
+    warningAmberSoft = Color(0x22F0B45A),
+    dangerCrimson = Color(0xFFE87A88),
+    dangerCrimsonSoft = Color(0x20E87A88),
+    archivalGround = Color(0xFF0B0D0F),
+    archivalSurface = Color(0xFF14181C),
+    archivalInk = Color(0xFFF4F1EB),
+    archivalInkMuted = Color(0xFF9E9A92),
     archivalHairline = Color(0x26FFFFFF),
-    archivalGold = Color(0xFFEBD099)
+    archivalGold = Color(0xFFE8C98A)
 )
 
 val LocalMomePalette = staticCompositionLocalOf { LightMomePalette }

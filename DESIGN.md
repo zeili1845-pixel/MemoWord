@@ -6,19 +6,21 @@
 
 MomeWord ships **two first-class, independently calibrated tonal schemes** following Android system polarity by default (`ThemePreference.SYSTEM`), with instant manual override in Settings:
 
-| Role | Editorial Light Alabaster (`LightMomePalette`) | Abyssal Ink-Teal Dark (`DarkMomePalette`) | Purpose |
+| Role | Warm Gallery Porcelain (`LightMomePalette`) | Obsidian Graphite (`DarkMomePalette`) | Purpose |
 | :--- | :--- | :--- | :--- |
-| `background` | `#F4F5F7` | `#0A1116` | Open gallery canvas without muddy mid-grey |
-| `surface` | `#FFFFFF` | `#101A21` | Primary panels, study strips, bottom bar / rail |
-| `surfaceElevated` | `#FAFBFD` | `#16242E` | Active wordbook emphasis, elevated controls |
-| `surfaceSubtle` | `#ECEFF4` | `#132029` | Quiet metadata containers & expanded example trays |
-| `hairline` | `#DCE2EA` | `#1E303C` | `0.5dp–0.75dp` architectural dividers replacing heavy shadows |
-| `inkPrimary` | `#10161D` | `#EDF3F8` | Primary typography (≥ 12:1 contrast) |
-| `inkSecondary` | `#4B5768` | `#95A8B8` | Supporting meanings & descriptions (≥ 5.2:1 contrast) |
-| `accent` | `#0A66C2` | `#38BDF8` | Precision focus, retention curve stroke, active state |
-| `ctaFill` / `ctaInk` | `#10161D` / `#F6F8FA` | `#F3E9D7` / `#10161D` | High-contrast focal CTA (warm parchment cream on dark) |
-| `archivalGround` / `archivalGold` | `#0C141A` / `#E6C88B` | `#070D11` / `#EBD099` | Polarity-inverted archival sheet for Idiom 「问起源」 |
-| Semantic States | `#0B805A` / `#B46909` / `#C8283E` | `#34D399` / `#FBBF24` / `#FB7185` | Safe retention / threshold warning / lapse |
+| `background` | `#F6F3EC` | `#0E1012` | Restful warm paper / warm obsidian canvas |
+| `surface` | `#FDFBF7` | `#15191C` | Primary frosted glass & panels |
+| `surfaceElevated` | `#FFFFFF` | `#1C2126` | Active wordbook emphasis, elevated controls |
+| `surfaceSubtle` | `#EEEAE0` | `#181D21` | Quiet metadata containers & expanded example trays |
+| `hairline` | `#E3DDD1` | `#272D34` | `0.5dp–0.75dp` architectural dividers |
+| `inkPrimary` | `#17191C` | `#F2EFE9` | Primary typography (≥ 14:1 contrast) |
+| `inkSecondary` | `#535049` | `#A7A39A` | Supporting meanings & descriptions (≥ 6.2:1 contrast) |
+| `accent` (Jade) | `#1B6B63` | `#4DB8A8` | Calm botanical pine-jade primary focus & study progress |
+| `accentWarm` (Bronze) | `#B5762C` | `#E2B770` | Warm champagne bronze/gold for streaks, dictation, schedule |
+| `accentPlum` (Amethyst) | `#6B5A96` | `#A896E6` | Muted wisteria/amethyst signature accent for AI Tutor & Association |
+| `ctaFill` / `ctaInk` | `#1A1D21` / `#F8F5EE` | `#EFE6D5` / `#14171A` | High-contrast focal CTA |
+| `archivalGround` / `archivalGold` | `#121518` / `#E2BE7E` | `#0B0D0F` / `#E8C98A` | Polarity-inverted archival sheet for Idiom 「问起源」 |
+| Semantic States | `#1D7A56` / `#B86B1A` / `#B83B4B` | `#48CE98` / `#F0B45A` / `#E87A88` | Safe retention / threshold warning / lapse |
 
 ## 2. Self-Hosted Variable Typography (`res/font/`)
 
