@@ -95,6 +95,8 @@ fun MomeWordRoot(
     onLaunchImportPicker: () -> Unit,
     onLaunchExportBackup: () -> Unit,
     onLaunchRestoreBackup: () -> Unit,
+    onLaunchPickCustomIcon: () -> Unit,
+    onOpenAppSystemSettings: () -> Unit,
     onRequestNotificationPermission: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsState()
@@ -306,6 +308,10 @@ fun MomeWordRoot(
                                 onUpdateIncludeIdioms = viewModel::updateIncludeIdioms,
                                 onUpdateTheme = viewModel::updateTheme,
                                 onUpdateAppIcon = viewModel::applyAppIcon,
+                                onPickCustomIcon = onLaunchPickCustomIcon,
+                                onPinCustomIcon = viewModel::pinCustomAppIconToHome,
+                                onClearCustomIcon = viewModel::clearCustomAppIcon,
+                                onOpenAppSystemSettings = onOpenAppSystemSettings,
                                 onUpdateAccent = viewModel::updateAccent,
                                 onUpdateAutoPronounce = viewModel::updateAutoPronounce,
                                 onUpdateDnd = viewModel::updateDnd,

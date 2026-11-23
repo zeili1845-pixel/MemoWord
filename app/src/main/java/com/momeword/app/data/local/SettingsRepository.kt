@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.momeword.app.domain.model.AccentPreference
@@ -44,6 +45,9 @@ class SettingsRepository(context: Context) {
             dndStartHour = prefs[KEY_DND_START] ?: 23,
             dndEndHour = prefs[KEY_DND_END] ?: 7,
             appIconStyle = AppIconStyle.fromKey(prefs[KEY_APP_ICON] ?: AppIconStyle.ABYSSAL.key),
+            customIconPath = prefs[KEY_CUSTOM_ICON_PATH] ?: "",
+            customIconLabel = prefs[KEY_CUSTOM_ICON_LABEL] ?: "MomeWord",
+            customIconVersion = prefs[KEY_CUSTOM_ICON_VERSION] ?: 0L,
             aiConfig = AiConfigUi(
                 preset = preset,
                 baseUrl = baseUrl,
@@ -101,6 +105,24 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[KEY_APP_ICON] = style.key }
     }
 
+    suspend fun updateCustomIcon(path: String, version: Long) {
+        dataStore.edit {
+            it[KEY_CUSTOM_ICON_PATH] = path
+            it[KEY_CUSTOM_ICON_VERSION] = version
+        }
+    }
+
+    suspend fun updateCustomIconLabel(label: String) {
+        dataStore.edit { it[KEY_CUSTOM_ICON_LABEL] = label.trim().ifBlank { "MomeWord" }.take(24) }
+    }
+
+    suspend fun clearCustomIcon() {
+        dataStore.edit {
+            it[KEY_CUSTOM_ICON_PATH] = ""
+            it[KEY_CUSTOM_ICON_VERSION] = System.currentTimeMillis()
+        }
+    }
+
     suspend fun updateAiConfig(preset: AiProviderPreset, baseUrl: String, modelName: String, apiKey: String) {
         val cleanKey = apiKey.trim()
         secureKeyStore.saveApiKey(cleanKey)
@@ -131,6 +153,9 @@ class SettingsRepository(context: Context) {
         private val KEY_AI_BASE_URL = stringPreferencesKey("ai_base_url")
         private val KEY_AI_MODEL = stringPreferencesKey("ai_model")
         private val KEY_APP_ICON = stringPreferencesKey("app_icon_style")
+        private val KEY_CUSTOM_ICON_PATH = stringPreferencesKey("custom_icon_path")
+        private val KEY_CUSTOM_ICON_LABEL = stringPreferencesKey("custom_icon_label")
+        private val KEY_CUSTOM_ICON_VERSION = longPreferencesKey("custom_icon_version")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 }

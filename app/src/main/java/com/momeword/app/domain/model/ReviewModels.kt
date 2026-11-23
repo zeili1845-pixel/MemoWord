@@ -337,6 +337,9 @@ data class UserSettingsUi(
     val dndStartHour: Int = 23,
     val dndEndHour: Int = 7,
     val appIconStyle: AppIconStyle = AppIconStyle.ABYSSAL,
+    val customIconPath: String = "",
+    val customIconLabel: String = "MomeWord",
+    val customIconVersion: Long = 0L,
     val aiConfig: AiConfigUi = AiConfigUi(),
     val onboardingCompleted: Boolean = false
 )

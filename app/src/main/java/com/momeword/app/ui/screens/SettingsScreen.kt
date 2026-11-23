@@ -1,8 +1,10 @@
 package com.momeword.app.ui.screens
 
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,21 +27,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +78,10 @@ fun SettingsScreen(
     onUpdateIncludeIdioms: (Boolean) -> Unit,
     onUpdateTheme: (ThemePreference) -> Unit,
     onUpdateAppIcon: (AppIconStyle) -> Unit,
+    onPickCustomIcon: () -> Unit,
+    onPinCustomIcon: (label: String, preventCrop: Boolean) -> Unit,
+    onClearCustomIcon: () -> Unit,
+    onOpenAppSystemSettings: () -> Unit,
     onUpdateAccent: (AccentPreference) -> Unit,
     onUpdateAutoPronounce: (Boolean) -> Unit,
     onUpdateDnd: (Boolean, Int, Int) -> Unit,
@@ -148,10 +164,17 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // Section 2: Custom App Launcher Icon Switcher (6 curated icons!)
+        // Section 2: Custom App Launcher Icon Studio (Gallery Photo Import + 6 Built-in Presets)
+        val customIconBitmap = remember(settings.customIconPath, settings.customIconVersion) {
+            if (settings.customIconPath.isBlank()) null
+            else runCatching { BitmapFactory.decodeFile(settings.customIconPath)?.asImageBitmap() }.getOrNull()
+        }
+        var customIconLabel by remember(settings.customIconLabel) { mutableStateOf(settings.customIconLabel) }
+        var preventCrop by remember { mutableStateOf(false) }
+
         ArchitecturalSectionHeader(
             title = "自定义应用图标",
-            trailing = settings.appIconStyle.labelZh
+            trailing = if (customIconBitmap != null) "已导入相册图片" else settings.appIconStyle.labelZh
         )
         Spacer(Modifier.height(10.dp))
         LiquidGlassSurface(
@@ -160,12 +183,207 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                // Part A: Import ANY photo from device gallery as Home Screen Icon
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.surfaceSubtle)
+                            .border(
+                                width = 1.dp,
+                                color = if (customIconBitmap != null) palette.accentWarm else palette.hairlineStrong,
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .clickable(onClick = onPickCustomIcon),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (customIconBitmap != null) {
+                            Image(
+                                bitmap = customIconBitmap,
+                                contentDescription = "自定义图标预览",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(if (preventCrop) 8.dp else 0.dp)
+                                    .clip(RoundedCornerShape(if (preventCrop) 10.dp else 16.dp))
+                            )
+                        } else {
+                            Icon(
+                                Icons.Outlined.AddPhotoAlternate,
+                                contentDescription = "导入图片",
+                                tint = palette.accentWarm,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "导入相册图片作为桌面图标",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.inkPrimary
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = if (customIconBitmap != null) {
+                                "可自定义图标名称与裁切方式，一键生成并添加到手机桌面"
+                            } else {
+                                "支持任意 JPG / PNG / WebP / HEIC 图片，自动居中高清裁切"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(palette.accentWarmSoft)
+                                    .border(0.75.dp, palette.accentWarm.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                                    .clickable(onClick = onPickCustomIcon)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = if (customIconBitmap != null) "更换图片" else "从相册选图",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.accentWarm,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            if (customIconBitmap != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.surfaceSubtle)
+                                        .clickable(onClick = onClearCustomIcon)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Outlined.DeleteOutline,
+                                            contentDescription = "清除图片",
+                                            tint = palette.inkSecondary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "清除",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.inkSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (customIconBitmap != null) {
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = customIconLabel,
+                        onValueChange = { if (it.length <= 24) customIconLabel = it },
+                        label = { Text("桌面图标显示名称") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(false to "满铺填充（推荐）", true to "留白防裁切").forEach { (isInset, title) ->
+                            val selected = preventCrop == isInset
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) palette.accentSoft else palette.surfaceSubtle.copy(alpha = 0.7f))
+                                    .border(
+                                        0.75.dp,
+                                        if (selected) palette.accent else palette.hairline,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { preventCrop = isInset },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) palette.accent else palette.inkSecondary,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.ctaFill)
+                            .clickable { onPinCustomIcon(customIconLabel, preventCrop) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.AddToHomeScreen,
+                                contentDescription = null,
+                                tint = palette.ctaInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "生成并添加到手机桌面",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.ctaInk,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "按 Android 安全规范通过系统桌面快捷图标生成",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkTertiary,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Text(
+                            text = "权限设置",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onOpenAppSystemSettings)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
+                Spacer(Modifier.height(14.dp))
+
+                // Part B: 6 Built-in System Main Launcher Icons
                 Text(
-                    text = "点击即可切换系统桌面应用图标，适配 Android 9–17 原生自适应图标规范：",
+                    text = "或一键切换内置系统主图标（适配 Android 9–17 原生自适应图标）：",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSecondary
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

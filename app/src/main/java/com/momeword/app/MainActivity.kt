@@ -3,6 +3,7 @@ package com.momeword.app
 import android.Manifest
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -52,6 +53,14 @@ class MainActivity : ComponentActivity() {
     ) { uri ->
         if (uri != null) {
             viewModel.restoreBackup(uri)
+        }
+    }
+
+    private val pickCustomIconLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importCustomAppIcon(uri)
         }
     }
 
@@ -109,6 +118,12 @@ class MainActivity : ComponentActivity() {
                     onLaunchRestoreBackup = {
                         restoreBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                     },
+                    onLaunchPickCustomIcon = {
+                        pickCustomIconLauncher.launch("image/*")
+                    },
+                    onOpenAppSystemSettings = {
+                        openAppDetailsSettings()
+                    },
                     onRequestNotificationPermission = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             if (!ReviewNotificationHelper.canPostNotifications(this)) {
@@ -157,6 +172,17 @@ class MainActivity : ComponentActivity() {
             startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                     putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            )
+        }
+    }
+
+    private fun openAppDetailsSettings() {
+        runCatching {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", packageName, null)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
             )
         }

@@ -722,6 +722,41 @@ class MomeWordViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun importCustomAppIcon(uri: Uri) {
+        viewModelScope.launch {
+            val res = appIconManager.importCustomIconFromUri(uri)
+            res.onSuccess { savedPath ->
+                settingsRepo.updateCustomIcon(savedPath, System.currentTimeMillis())
+                _toastEvents.tryEmit("图片已导入并居中裁切，点击「添加到手机桌面」即可生成自定义图标")
+            }.onFailure { err ->
+                _toastEvents.tryEmit("导入图片失败：${err.message ?: "请换一张 JPG/PNG 图片重试"}")
+            }
+        }
+    }
+
+    fun updateCustomAppIconLabel(label: String) {
+        viewModelScope.launch {
+            settingsRepo.updateCustomIconLabel(label)
+        }
+    }
+
+    fun pinCustomAppIconToHome(label: String, preventCrop: Boolean) {
+        viewModelScope.launch {
+            settingsRepo.updateCustomIconLabel(label)
+            val res = appIconManager.pinCustomImageShortcut(label, preventCrop)
+            res.onSuccess { _toastEvents.tryEmit(it) }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "创建桌面自定义图标失败") }
+        }
+    }
+
+    fun clearCustomAppIcon() {
+        viewModelScope.launch {
+            appIconManager.clearCustomIcon()
+            settingsRepo.clearCustomIcon()
+            _toastEvents.tryEmit("已清除导入的自定义图标图片")
+        }
+    }
+
     // ---- Dictionary Lookup & Vocabulary Notebook ----
 
     fun updateLookupQuery(q: String) {
