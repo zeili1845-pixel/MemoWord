@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp architectural M monogram with luminous cyan diamond node -->
+    <path
+        android:strokeColor="#EDF2F7"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M31,73 L31,37 L54,58 L77,37 L77,73" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,24 L59,29 L54,34 L49,29 Z" />
+    <path
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="1.5"
+        android:pathData="M29,81 L79,81" />
+</vector>
