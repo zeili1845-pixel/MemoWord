@@ -64,6 +64,7 @@ import com.momeword.app.ui.components.EditorialTag
 import com.momeword.app.ui.components.LiquidGlassSurface
 import com.momeword.app.ui.components.MarkdownContent
 import com.momeword.app.ui.motion.FourPointStarVector
+import com.momeword.app.ui.theme.EditorialSerifFamily
 import com.momeword.app.ui.theme.MomeTheme
 import kotlin.math.roundToInt
 
@@ -100,49 +101,72 @@ fun AiTutorChatScreen(
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .imePadding()
-            .padding(horizontal = 18.dp)
-            .padding(top = 14.dp, bottom = 94.dp)
-    ) {
-        // Header bar
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Box(modifier = modifier.fillMaxSize()) {
+        // Editorial ghosted "AI" serif watermark matching momeword-ui_002.html
+        Text(
+            text = "AI",
+            fontFamily = EditorialSerifFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 200.sp,
+            lineHeight = 180.sp,
+            color = palette.watermark,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 10.dp, end = 8.dp)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .imePadding()
+                .padding(horizontal = 18.dp)
+                .padding(top = 14.dp, bottom = 94.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FourPointStarVector(size = 18.dp, color = palette.accentPlum)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = "AI 学习助手",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = if (settings.aiConfig.isConfigured) {
-                            "${settings.aiConfig.preset.displayName} · ${settings.aiConfig.modelName}"
-                        } else "尚未配置 API Key",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.inkTertiary
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (messages.isNotEmpty()) {
-                    IconButton(onClick = onClearHistory) {
-                        Icon(Icons.Outlined.DeleteSweep, contentDescription = "清空对话", tint = palette.inkSecondary)
+            // Header bar matching momeword-ui_002.html
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "AI 英语私教",
+                            fontFamily = EditorialSerifFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 23.sp,
+                            letterSpacing = (-0.4).sp,
+                            color = palette.inkPrimary
+                        )
+                        EditorialTag(
+                            text = if (settings.aiConfig.isConfigured) "${settings.aiConfig.preset.displayName} · 已连接" else "未配置",
+                            containerColor = palette.accentPlumSoft,
+                            contentColor = palette.accentPlum
+                        )
+                    }
+                    if (settings.aiConfig.isConfigured) {
+                        Text(
+                            text = settings.aiConfig.modelName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkTertiary
+                        )
                     }
                 }
-                IconButton(onClick = onOpenAiConfig) {
-                    Icon(Icons.Outlined.Tune, contentDescription = "配置模型", tint = palette.accentPlum)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (messages.isNotEmpty()) {
+                        IconButton(onClick = onClearHistory) {
+                            Icon(Icons.Outlined.DeleteSweep, contentDescription = "清空对话", tint = palette.inkSecondary)
+                        }
+                    }
+                    IconButton(onClick = onOpenAiConfig) {
+                        Icon(Icons.Outlined.Tune, contentDescription = "配置模型", tint = palette.accentPlum)
+                    }
                 }
             }
-        }
 
         Spacer(Modifier.height(10.dp))
 
@@ -460,6 +484,7 @@ fun AiTutorChatScreen(
                     }
                 }
             }
+        }
         }
     }
 }

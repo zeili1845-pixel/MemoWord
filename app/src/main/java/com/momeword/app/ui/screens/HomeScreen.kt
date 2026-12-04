@@ -121,16 +121,17 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
     ) {
-        // Subtle architectural background watermark glyph (inspired by Video Clip 1)
+        // Subtle architectural background watermark glyph matching momeword-ui_002.html
         Text(
             text = watermarkGlyph,
             fontFamily = EditorialSerifFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 240.sp,
+            fontSize = 200.sp,
+            lineHeight = 180.sp,
             color = palette.watermark,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 18.dp, end = 6.dp)
+                .padding(top = 10.dp, end = 8.dp)
         )
 
         Column(
@@ -230,19 +231,19 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             text = "$todayDone",
-                            fontFamily = TabularMonoFamily,
+                            fontFamily = EditorialSerifFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 52.sp,
-                            lineHeight = 56.sp,
+                            lineHeight = 54.sp,
                             color = palette.inkPrimary
                         )
                         Text(
                             text = " / $goal",
-                            fontFamily = TabularMonoFamily,
+                            fontFamily = EditorialSerifFamily,
                             fontWeight = FontWeight.Normal,
-                            fontSize = 22.sp,
+                            fontSize = 20.sp,
                             color = palette.inkTertiary,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 7.dp)
                         )
                     }
                     Spacer(Modifier.height(4.dp))
@@ -297,6 +298,11 @@ fun HomeScreen(
                         end = Offset(fillW, cy),
                         strokeWidth = 2.dp.toPx(),
                         cap = StrokeCap.Round
+                    )
+                    drawCircle(
+                        color = palette.accent.copy(alpha = 0.28f),
+                        radius = 7.dp.toPx(),
+                        center = Offset(fillW, cy)
                     )
                     drawCircle(
                         color = palette.accent,
@@ -733,8 +739,8 @@ private fun ReviewLaneStrip(
 ) {
     val palette = MomeTheme.palette
     LiquidGlassSurface(
-        cornerRadius = 20.dp,
-        elevation = 6.dp,
+        cornerRadius = 18.dp,
+        elevation = 4.dp,
         onClick = onClick,
         modifier = modifier
     ) {
@@ -743,36 +749,31 @@ private fun ReviewLaneStrip(
                 .fillMaxWidth()
                 .padding(15.dp)
         ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GeometricDiamond(size = 6.dp, color = accentColor)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.inkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = metric,
-                fontFamily = TabularMonoFamily,
+                fontFamily = EditorialSerifFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 24.sp,
-                color = palette.inkPrimary
+                fontSize = 28.sp,
+                lineHeight = 32.sp,
+                color = accentColor
             )
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = palette.inkPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.inkSecondary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkTertiary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -787,58 +788,66 @@ private fun SevenDayRhythmBar(
     val maxVal = max(goal, list.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
 
     LiquidGlassSurface(
-        cornerRadius = 20.dp,
-        elevation = 6.dp,
+        cornerRadius = 18.dp,
+        elevation = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
-        list.forEach { (label, count) ->
-            val ratio = (count.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
-            val barH = (8 + (42 * ratio)).dp
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = if (count > 0) "$count" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (count >= goal) palette.accent else palette.inkTertiary
-                )
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .width(12.dp)
-                        .height(52.dp),
-                    contentAlignment = Alignment.BottomCenter
+            list.forEachIndexed { idx, (label, count) ->
+                val isToday = idx == list.lastIndex
+                val ratio = (count.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
+                val barH = (10 + (48 * ratio)).dp
+                val barShape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 3.dp, bottomEnd = 3.dp)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.weight(1f)
                 ) {
+                    Text(
+                        text = if (count > 0) "$count" else "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isToday || count >= goal) palette.accent else palette.inkTertiary
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(barH)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(
-                                when {
-                                    count >= goal -> palette.accent
-                                    count > 0 -> palette.inkSecondary.copy(alpha = 0.55f)
-                                    else -> palette.hairline
-                                }
-                            )
+                            .width(22.dp)
+                            .height(60.dp),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(barH)
+                                .clip(barShape)
+                                .background(
+                                    when {
+                                        isToday && count > 0 -> palette.accent
+                                        count > 0 -> palette.accentSoft
+                                        else -> palette.hairline
+                                    }
+                                )
+                                .then(
+                                    if (count > 0) {
+                                        Modifier.border(1.dp, palette.accent, barShape)
+                                    } else Modifier
+                                )
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isToday) palette.accent else palette.inkTertiary
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.inkTertiary
-                )
             }
-        }
         }
     }
 }

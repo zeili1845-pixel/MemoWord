@@ -94,6 +94,7 @@ import com.momeword.app.ui.components.EditorialTag
 import com.momeword.app.ui.components.GeometricDiamond
 import com.momeword.app.ui.components.IdiomOriginDialog
 import com.momeword.app.ui.components.InlineMarkdownText
+import com.momeword.app.ui.components.ChromeFloatingSurface
 import com.momeword.app.ui.components.LiquidGlassAmbientBackdrop
 import com.momeword.app.ui.components.LiquidGlassSurface
 import com.momeword.app.ui.components.MarkdownContent
@@ -101,7 +102,6 @@ import com.momeword.app.ui.components.PostExpiryDecisionDialog
 import com.momeword.app.ui.components.ScheduleEditorSheet
 import com.momeword.app.ui.components.formatScheduleDateTime
 import com.momeword.app.ui.motion.BilateralHairlineRule
-import com.momeword.app.ui.motion.DiagonalWipeContainer
 import com.momeword.app.ui.motion.FourPointStarVector
 import com.momeword.app.ui.motion.IridescentAssociationButton
 import com.momeword.app.ui.motion.IrisBloomPulse
@@ -153,25 +153,12 @@ fun StudyScreen(
 ) {
     val palette = MomeTheme.palette
     val reduced = rememberReducedMotionEnabled()
-    var wipeEntered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { wipeEntered = true }
-
-    val wipeProgress by animateFloatAsState(
-        targetValue = if (wipeEntered) 1f else 0f,
-        animationSpec = if (reduced) tween(1) else tween(MotionTokens.DURATION_CEREMONY, easing = MotionTokens.EditorialExpoOut),
-        label = "studyDiagonalWipe"
-    )
 
     var scheduleTarget by remember { mutableStateOf<ScheduleSheetTarget?>(null) }
 
-    DiagonalWipeContainer(
-        revealProgress = wipeProgress,
-        modifier = Modifier
-            .fillMaxSize()
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            LiquidGlassAmbientBackdrop()
-            if (state.sessionFinished || state.currentCard == null) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LiquidGlassAmbientBackdrop()
+        if (state.sessionFinished || state.currentCard == null) {
                 SessionCompletePlannerView(
                     reviewedCount = state.sessionReviewedCount,
                     dailyGoalJustReached = state.dailyGoalJustReached,
@@ -316,10 +303,10 @@ fun StudyScreen(
                         )
                     }
 
-                    // Floating Apple Liquid Glass Bottom Action Dock
-                    LiquidGlassSurface(
-                        cornerRadius = 26.dp,
-                        elevation = 14.dp,
+                    // Floating Chrome Study Footer Dock (Paper & Chrome Tier 2)
+                    ChromeFloatingSurface(
+                        cornerRadius = 24.dp,
+                        elevation = 10.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -400,7 +387,6 @@ fun StudyScreen(
             // Subtle radial iris halo when AI Association opens
             IrisBloomPulse(active = state.irisBloomTrigger > 0 && state.activeAssociationSheet != null)
         }
-    }
 
     // Active Association Result Sheet
     val assocResult = state.activeAssociationSheet

@@ -3,12 +3,7 @@ package com.momeword.app.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,7 +22,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -41,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -53,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -66,16 +60,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -90,30 +78,26 @@ import com.momeword.app.domain.model.UserSettingsUi
 import com.momeword.app.domain.model.WordbookSummaryUi
 import com.momeword.app.notification.ReviewNotificationHelper
 import com.momeword.app.ui.components.EditorialTag
-import com.momeword.app.ui.components.GeometricDiamond
 import com.momeword.app.ui.components.LiquidGlassAmbientBackdrop
 import com.momeword.app.ui.components.LiquidGlassSurface
 import com.momeword.app.ui.motion.BilateralHairlineRule
-import com.momeword.app.ui.motion.DiagonalWipeContainer
 import com.momeword.app.ui.motion.FourPointStarVector
 import com.momeword.app.ui.motion.MotionTokens
-import com.momeword.app.ui.motion.SymmetricalCurtainReveal
 import com.momeword.app.ui.motion.rememberReducedMotionEnabled
 import com.momeword.app.ui.theme.EditorialSerifFamily
 import com.momeword.app.ui.theme.MomeTheme
 import com.momeword.app.ui.theme.TabularMonoFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * First-launch cinematic introduction & guided setup flow.
- * Choreographed directly from the Arknights graphic-design reference video:
- * - Opening: Abyssal obsidian canvas -> iridescent cyan-periwinkle-gold halo & bilateral hairline telemetry
- *   -> symmetrical paper-curtain polarity peel revealing editorial Liquid Glass stage.
- * - Step transitions: 38° diagonal edge wipe (Clip 2->3), concentric circular iris aperture (Clip 2),
- *   symmetrical architectural shutter parting (Clip 4 & 8), all zero-overshoot Expo-Out.
+ * First-launch "Ink on Paper" opening sequence & 4-step guided onboarding flow
+ * faithful to init-animation_001.html, harmonized with Dusk Horizon twilight surfaces:
+ * - Opening: Deep ink ground -> soft radial ink-gold bloom -> rising 4-point star ->
+ *   kinetic letter-by-letter staggered Source Serif "MomeWord" -> smooth crossfade into Step 0.
+ * - Step navigation: ONE consistent 3D "Page Turn" directional transition (forward/backward).
+ * - Exit ceremony: Dark ink veil with "MomeWord · ENTERING STUDY CABIN..." before entering Home.
  */
 @Composable
 fun OnboardingScreen(
@@ -141,48 +125,38 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
 
     var currentStep by remember { mutableIntStateOf(0) }
-    var showOpeningCurtain by remember { mutableStateOf(!reduced) }
-    val openingProgress = remember { Animatable(if (reduced) 1f else 0f) }
-    val curtainPeelProgress = remember { Animatable(if (reduced) 1f else 0f) }
+    var lastStep by remember { mutableIntStateOf(0) }
+    var showOpeningOverlay by remember { mutableStateOf(true) }
+    var stageReady by remember { mutableStateOf(reduced) }
 
-    // Exit veil animation when finishing onboarding
+    // Exit ceremony veil ("Ink on Paper")
     var isExiting by remember { mutableStateOf(false) }
-    val exitVeilProgress = remember { Animatable(0f) }
+    val exitVeilAlpha = remember { Animatable(0f) }
+
+    fun navigateToStep(next: Int) {
+        if (next == currentStep) return
+        lastStep = currentStep
+        currentStep = next.coerceIn(0, 3)
+    }
 
     fun finishWithCeremony() {
         if (isExiting) return
         isExiting = true
         scope.launch {
             if (!reduced) {
-                exitVeilProgress.animateTo(
+                exitVeilAlpha.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(320, easing = MotionTokens.EditorialExpoOut)
+                    animationSpec = tween(320, easing = MotionTokens.EditorialFastOut)
                 )
+                delay(180)
             }
             onComplete()
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (!reduced) {
-            // Phase 1: Iridescent halo + bilateral hairlines bloom on abyssal ink canvas (Clip 6)
-            openingProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(560, easing = MotionTokens.EditorialExpoOut)
-            )
-            delay(180)
-            // Phase 2: Symmetrical architectural curtains part outward revealing the live stage (Clip 4 & 8)
-            curtainPeelProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(520, easing = MotionTokens.EditorialExpoOut)
-            )
-            showOpeningCurtain = false
-        }
-    }
-
     BackHandler(enabled = currentStep > 0 || isReplayMode) {
         if (currentStep > 0) {
-            currentStep -= 1
+            navigateToStep(currentStep - 1)
         } else if (isReplayMode) {
             finishWithCeremony()
         }
@@ -191,24 +165,23 @@ fun OnboardingScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         LiquidGlassAmbientBackdrop()
 
-        // Architectural ghosted watermark glyphs (Clip 1 drafting canvas DNA)
-        Box(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = when (currentStep) {
-                    0 -> "M"
-                    1 -> "02"
-                    2 -> "03"
-                    else -> "AI"
-                },
-                fontFamily = EditorialSerifFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 240.sp,
-                color = palette.watermark,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 24.dp, end = 6.dp)
-            )
-        }
+        // Oversized editorial ghosted watermark glyph matching init-animation_001.html
+        Text(
+            text = when (currentStep) {
+                0 -> "M"
+                1 -> "02"
+                2 -> "03"
+                else -> "AI"
+            },
+            fontFamily = EditorialSerifFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 210.sp,
+            lineHeight = 190.sp,
+            color = palette.watermark,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 28.dp, end = 8.dp)
+        )
 
         Column(
             modifier = Modifier
@@ -217,15 +190,16 @@ fun OnboardingScreen(
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            // Top Minimal Architectural Telemetry Step Rail (Clip 6 & 8 DNA)
+            // Top Rail: rounded back button + 4 horizontal step pill bars + "跳过引导"
             OnboardingTopStepRail(
                 currentStep = currentStep,
                 totalSteps = 4,
-                onBackStep = if (currentStep > 0) ({ currentStep -= 1 }) else null,
+                onBackStep = if (currentStep > 0) ({ navigateToStep(currentStep - 1) }) else null,
                 onSkip = { finishWithCeremony() }
             )
 
-            // Main Interactive Stage with Authored Video-Inspired Mask Transitions per step!
+            // Stage with ONE consistent directional 3D Page-Turn transition
+            val isForward = currentStep >= lastStep
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -235,21 +209,22 @@ fun OnboardingScreen(
                     targetState = currentStep,
                     transitionSpec = {
                         if (reduced) {
-                            fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+                            fadeIn(tween(100)) togetherWith fadeOut(tween(100))
                         } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(150))
+                            fadeIn(tween(140)) togetherWith fadeOut(tween(130))
                         }
                     },
-                    label = "onboardingStepStage"
+                    label = "onboardingPageTurnStage"
                 ) { step ->
-                    OnboardingStepMaskContainer(
-                        step = step,
+                    PageTurnStepContainer(
+                        stepKey = step,
+                        isForward = isForward,
                         reduced = reduced
                     ) {
                         when (step) {
                             0 -> OnboardingActWelcome(
-                                stageReady = !showOpeningCurtain || curtainPeelProgress.value > 0.45f,
-                                onStartSetup = { currentStep = 1 },
+                                stageReady = stageReady,
+                                onStartSetup = { navigateToStep(1) },
                                 onSkip = { finishWithCeremony() }
                             )
 
@@ -262,7 +237,7 @@ fun OnboardingScreen(
                                 onUpdateIncludeIdioms = onUpdateIncludeIdioms,
                                 onSpeakSampleSentence = onSpeakSampleSentence,
                                 onRequestNotificationPermission = onRequestNotificationPermission,
-                                onNext = { currentStep = 2 }
+                                onNext = { navigateToStep(2) }
                             )
 
                             2 -> OnboardingActWordbookPicker(
@@ -270,7 +245,7 @@ fun OnboardingScreen(
                                 onlineCatalog = onlineCatalog,
                                 downloadingBookId = downloadingBookId,
                                 onDownloadOnlineBook = onDownloadOnlineBook,
-                                onNext = { currentStep = 3 }
+                                onNext = { navigateToStep(3) }
                             )
 
                             else -> OnboardingActAiSetup(
@@ -287,302 +262,234 @@ fun OnboardingScreen(
             }
         }
 
-        // Opening Theatrical Curtain Sequence (Arknights Clip 1 + Clip 6 + Clip 8 Polarity Peel!)
-        if (showOpeningCurtain) {
-            ArknightsOpeningCurtainOverlay(
-                bloomProgress = openingProgress.value,
-                peelProgress = curtainPeelProgress.value
+        // Opening Overlay — "Ink on Paper" kinetic wordmark + radial ink bloom
+        if (showOpeningOverlay) {
+            InkOnPaperOpeningOverlay(
+                reduced = reduced,
+                onStageReveal = { stageReady = true },
+                onFinished = {
+                    stageReady = true
+                    showOpeningOverlay = false
+                }
             )
         }
 
-        // Exit Luminous Veil (Clip 1 luminous flash transition into Home)
+        // Exit Ceremony Veil
         if (isExiting && !reduced) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(palette.background.copy(alpha = exitVeilProgress.value * 0.92f))
-            )
-        }
-    }
-}
-
-/**
- * Theatrical opening curtain straight from Arknights reference clips 1, 6, and 8:
- * - Abyssal dark ink field (#070D11) with giant ghosted "M" / "W" serif watermarks
- * - Bilateral center-outward 1dp hairlines + 4x2 micro-dot matrices (Clip 6 18:00)
- * - Concentric iridescent cyan -> periwinkle -> warm-gold halo bloom around a 4-point star (Clip 6 18:50)
- * - Symmetrical paper-curtain outward peel with razor-sharp luminous edges (Clip 4 12:50 & Clip 8 26:27)
- */
-@Composable
-private fun ArknightsOpeningCurtainOverlay(
-    bloomProgress: Float,
-    peelProgress: Float
-) {
-    val contentFade = (1f - (peelProgress * 1.8f)).coerceIn(0f, 1f)
-    Box(modifier = Modifier.fillMaxSize()) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val cx = w / 2f
-            val cy = h / 2f
-            val halfW = w / 2f
-            val offset = halfW * peelProgress
-
-            // Left & Right Symmetrical Obsidian Architectural Curtains peeling outward
-            val leftEdge = (halfW - offset).coerceAtLeast(0f)
-            val rightStart = (halfW + offset).coerceAtMost(w)
-
-            if (leftEdge > 0.5f) {
-                drawRect(
-                    color = Color(0xFF070D11),
-                    topLeft = Offset(0f, 0f),
-                    size = androidx.compose.ui.geometry.Size(leftEdge, h)
-                )
-                // Luminous cyan-gold razor leading edge along left curtain
-                if (peelProgress in 0.01f..0.98f) {
-                    drawLine(
-                        color = Color(0xCC38BDF8),
-                        start = Offset(leftEdge, 0f),
-                        end = Offset(leftEdge, h),
-                        strokeWidth = 2.4f
-                    )
-                }
-            }
-            if (rightStart < w - 0.5f) {
-                drawRect(
-                    color = Color(0xFF070D11),
-                    topLeft = Offset(rightStart, 0f),
-                    size = androidx.compose.ui.geometry.Size(w - rightStart, h)
-                )
-                if (peelProgress in 0.01f..0.98f) {
-                    drawLine(
-                        color = Color(0xCCE6C88B),
-                        start = Offset(rightStart, 0f),
-                        end = Offset(rightStart, h),
-                        strokeWidth = 2.4f
-                    )
-                }
-            }
-
-            if (contentFade > 0.02f) {
-                // Concentric iridescent cyan-periwinkle-gold halo ring (Clip 6 18:50)
-                val maxR = minOf(w, h) * 0.34f
-                val haloR = maxR * (0.28f + 0.72f * bloomProgress)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0x3D38BDF8).copy(alpha = 0.28f * contentFade),
-                            Color(0x28818CF8).copy(alpha = 0.18f * contentFade),
-                            Color.Transparent
-                        ),
-                        center = Offset(cx, cy),
-                        radius = haloR * 1.45f
-                    ),
-                    radius = haloR * 1.45f,
-                    center = Offset(cx, cy)
-                )
-                drawCircle(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(
-                            Color(0xFF38BDF8).copy(alpha = 0.85f * contentFade),
-                            Color(0xFFA78BFA).copy(alpha = 0.75f * contentFade),
-                            Color(0xFFE6C88B).copy(alpha = 0.85f * contentFade),
-                            Color(0xFF38BDF8).copy(alpha = 0.85f * contentFade)
-                        ),
-                        center = Offset(cx, cy)
-                    ),
-                    radius = haloR,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 1.6.dp.toPx())
-                )
-                // Inner geometric dashed/thin guide circle
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.18f * contentFade),
-                    radius = haloR * 0.72f,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 0.8.dp.toPx())
-                )
-
-                // Symmetrical bilateral horizontal hairlines shooting outward (Clip 6 18:00)
-                val lineSpan = (w * 0.43f) * bloomProgress
-                drawLine(
-                    color = Color.White.copy(alpha = 0.42f * contentFade),
-                    start = Offset(cx - lineSpan, cy),
-                    end = Offset(cx + lineSpan, cy),
-                    strokeWidth = 1.dp.toPx()
-                )
-                // Tiny diamond registration nodes at tips
-                val dr = 3.5.dp.toPx() * bloomProgress
-                listOf(cx - lineSpan, cx + lineSpan).forEach { tipX ->
-                    val p = Path().apply {
-                        moveTo(tipX, cy - dr)
-                        lineTo(tipX + dr, cy)
-                        lineTo(tipX, cy + dr)
-                        lineTo(tipX - dr, cy)
-                        close()
-                    }
-                    drawPath(p, color = Color(0xFFE6C88B).copy(alpha = 0.9f * contentFade))
-                }
-
-                // 4x2 micro-dot telemetry matrices flanking upper/lower right & left (Clip 6 signature)
-                val dotStep = 6.dp.toPx()
-                val dotR = 1.1.dp.toPx()
-                val baseLeftX = cx - lineSpan + 8.dp.toPx()
-                val baseRightX = cx + lineSpan - 28.dp.toPx()
-                for (r in 0..1) {
-                    for (c in 0..3) {
-                        drawCircle(
-                            color = Color(0xFF38BDF8).copy(alpha = 0.55f * bloomProgress * contentFade),
-                            radius = dotR,
-                            center = Offset(baseLeftX + c * dotStep, cy - 16.dp.toPx() + r * dotStep)
-                        )
-                        drawCircle(
-                            color = Color(0xFFE6C88B).copy(alpha = 0.55f * bloomProgress * contentFade),
-                            radius = dotR,
-                            center = Offset(baseRightX + c * dotStep, cy + 12.dp.toPx() + r * dotStep)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Center Editorial Lockup crystallizing on obsidian ground before peel
-        if (contentFade > 0.02f) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .graphicsLayer {
-                        alpha = bloomProgress * contentFade
-                        val s = 0.92f + 0.08f * bloomProgress
-                        scaleX = s
-                        scaleY = s
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .graphicsLayer { alpha = exitVeilAlpha.value }
+                    .background(Color(0xFF0B0D0E)),
+                contentAlignment = Alignment.Center
             ) {
-                FourPointStarVector(size = 24.dp, color = Color(0xFF38BDF8))
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "MomeWord",
-                    fontFamily = EditorialSerifFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 36.sp,
-                    letterSpacing = 2.sp,
-                    color = Color(0xFFF3F7FA)
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "ARCHIVAL LEXICON · 词境与记忆",
-                    fontFamily = TabularMonoFamily,
-                    fontSize = 11.sp,
-                    letterSpacing = 2.4.sp,
-                    color = Color(0xFFE6C88B)
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "MomeWord",
+                        fontFamily = EditorialSerifFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 28.sp,
+                        letterSpacing = 1.5.sp,
+                        color = Color(0xFFF2EFE4)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "ENTERING STUDY CABIN...",
+                        fontFamily = TabularMonoFamily,
+                        fontSize = 11.sp,
+                        letterSpacing = 2.sp,
+                        color = Color(0xFFE8C174)
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Distinct authored geometric mask transition for each onboarding stage:
- * - Step 0: Symmetrical vertical curtain reveal (Clip 4 & 8)
- * - Step 1: 38° diagonal edge wipe with luminous razor line (Clip 2 -> 3)
- * - Step 2: Concentric circular iris aperture reveal with cyan-periwinkle ring (Clip 2)
- * - Step 3: Symmetrical horizontal shutter parting with warm gold edge (Clip 4)
+ * Opening sequence faithful to init-animation_001.html:
+ * Deep obsidian ground (#0B0D0E), warm radial ink bloom spreading behind the wordmark,
+ * 4-point star glyph rise, letter-by-letter kinetic stagger for "MomeWord", and archival subtitle.
  */
 @Composable
-private fun OnboardingStepMaskContainer(
-    step: Int,
+private fun InkOnPaperOpeningOverlay(
     reduced: Boolean,
-    content: @Composable () -> Unit
+    onStageReveal: () -> Unit,
+    onFinished: () -> Unit
 ) {
-    val progress = remember(step) { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(step, reduced) {
-        if (!reduced) {
-            progress.snapTo(0f)
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(420, easing = MotionTokens.EditorialExpoOut)
-            )
-        } else {
-            progress.snapTo(1f)
+    val letters = remember { "MomeWord".toList() }
+    val bloomScale = remember { Animatable(if (reduced) 1f else 0.12f) }
+    val bloomAlpha = remember { Animatable(if (reduced) 0.6f else 0f) }
+    val glyphAlpha = remember { Animatable(if (reduced) 1f else 0f) }
+    val letterAnims = remember { List(letters.size) { Animatable(if (reduced) 1f else 0f) } }
+    val subAlpha = remember { Animatable(if (reduced) 1f else 0f) }
+    val overlayAlpha = remember { Animatable(1f) }
+
+    LaunchedEffect(reduced) {
+        if (reduced) {
+            delay(160)
+            onStageReveal()
+            overlayAlpha.animateTo(0f, tween(180))
+            onFinished()
+            return@LaunchedEffect
         }
+
+        // Soft ink bloom spreads behind the lockup
+        launch {
+            bloomScale.animateTo(1f, tween(1050, easing = MotionTokens.EditorialFastOut))
+        }
+        launch {
+            bloomAlpha.animateTo(0.92f, tween(560, easing = MotionTokens.EditorialFastOut))
+            bloomAlpha.animateTo(0.62f, tween(490, easing = MotionTokens.EditorialFastOut))
+        }
+
+        // 4-point star emblem rises at 80ms
+        launch {
+            delay(80)
+            glyphAlpha.animateTo(1f, tween(480, easing = MotionTokens.EditorialFastOut))
+        }
+
+        // Kinetic letter-by-letter staggered rise (160ms + 35ms * index)
+        letters.indices.forEach { idx ->
+            launch {
+                delay(160L + idx * 35L)
+                letterAnims[idx].animateTo(1f, tween(440, easing = MotionTokens.EditorialFastOut))
+            }
+        }
+
+        // Archival monospace subtitle fades in at 620ms
+        launch {
+            delay(620)
+            subAlpha.animateTo(1f, tween(480, easing = MotionTokens.EditorialFastOut))
+        }
+
+        delay(1220)
+        onStageReveal()
+        overlayAlpha.animateTo(0f, tween(420, easing = MotionTokens.EditorialFastOut))
+        onFinished()
     }
 
-    when (step) {
-        1 -> DiagonalWipeContainer(
-            revealProgress = progress.value,
-            reducedMotion = reduced,
-            modifier = Modifier.fillMaxSize(),
-            content = content
-        )
-
-        2 -> CircularIrisRevealContainer(
-            revealProgress = progress.value,
-            reducedMotion = reduced,
-            modifier = Modifier.fillMaxSize(),
-            content = content
-        )
-
-        3 -> SymmetricalCurtainReveal(
-            visible = progress.value > 0.05f,
-            accentEdgeColor = Color(0xFFE6C88B),
-            modifier = Modifier.fillMaxSize(),
-            content = content
-        )
-
-        else -> Box(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = overlayAlpha.value }
+            .background(Color(0xFF0B0D0E)),
+        contentAlignment = Alignment.Center
+    ) {
+        // Radial warm-gold & twilight ink bloom
+        Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val p = progress.value
-                    alpha = p
-                    translationY = (1f - p) * 14f
+                    val s = bloomScale.value
+                    scaleX = s
+                    scaleY = s
+                    alpha = bloomAlpha.value
                 }
         ) {
-            content()
+            val radius = (minOf(size.width, size.height) * 0.44f).coerceAtLeast(1f)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0x42E8C174),
+                        0.45f to Color(0x285E68C4),
+                        0.76f to Color(0x16145F56),
+                        1.0f to Color.Transparent
+                    ),
+                    center = center,
+                    radius = radius
+                ),
+                radius = radius,
+                center = center
+            )
+        }
+
+        // Center editorial lockup
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    alpha = glyphAlpha.value
+                    translationY = (1f - glyphAlpha.value) * 8.dp.toPx()
+                }
+            ) {
+                FourPointStarVector(size = 24.dp, color = Color(0xFFE8C174))
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                letters.forEachIndexed { idx, ch ->
+                    val anim = letterAnims[idx]
+                    Text(
+                        text = ch.toString(),
+                        fontFamily = EditorialSerifFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 34.sp,
+                        letterSpacing = 1.sp,
+                        color = Color(0xFFF3F0E6),
+                        modifier = Modifier.graphicsLayer {
+                            val v = anim.value
+                            alpha = v
+                            translationY = (1f - v) * 14.dp.toPx()
+                        }
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "ARCHIVAL LEXICON · 词境与记忆",
+                fontFamily = TabularMonoFamily,
+                fontSize = 10.5.sp,
+                letterSpacing = 2.4.sp,
+                color = Color(0xFFE2A75B),
+                modifier = Modifier.graphicsLayer { alpha = subAlpha.value }
+            )
         }
     }
 }
 
 /**
- * Concentric circular iris / aperture mask reveal directly adapted from Arknights Clip 2 (06:00-06:27).
+ * Single consistent "Page Turn" directional step transition from init-animation_001.html:
+ * Arrives from navigation direction with a gentle 3D Y-tilt that settles flat with zero jank.
  */
 @Composable
-private fun CircularIrisRevealContainer(
-    revealProgress: Float,
-    reducedMotion: Boolean,
-    modifier: Modifier = Modifier,
+private fun PageTurnStepContainer(
+    stepKey: Int,
+    isForward: Boolean,
+    reduced: Boolean,
     content: @Composable () -> Unit
 ) {
-    val clamped = revealProgress.coerceIn(0f, 1f)
-    Box(
-        modifier = modifier.drawWithContent {
-            if (clamped >= 0.999f || reducedMotion) {
-                drawContent()
-            } else {
-                val cx = size.width / 2f
-                val cy = size.height * 0.42f
-                val maxRadius = hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.72f
-                val r = maxRadius * clamped
-                val mask = Path().apply {
-                    addOval(Rect(cx - r, cy - r, cx + r, cy + r))
-                }
-                clipPath(mask) {
-                    this@drawWithContent.drawContent()
-                }
-                if (clamped in 0.03f..0.96f) {
-                    drawCircle(
-                        brush = Brush.sweepGradient(
-                            colors = listOf(Color(0xCC38BDF8), Color(0xCCA78BFA), Color(0xCC34D399), Color(0xCC38BDF8)),
-                            center = Offset(cx, cy)
-                        ),
-                        radius = r,
-                        center = Offset(cx, cy),
-                        style = Stroke(width = 2.dp.toPx())
-                    )
-                }
-            }
+    val progress = remember(stepKey) { Animatable(if (reduced) 1f else 0f) }
+
+    LaunchedEffect(stepKey, reduced) {
+        if (reduced) {
+            progress.snapTo(1f)
+        } else {
+            progress.snapTo(0f)
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = MotionTokens.DURATION_PAGE_TURN,
+                    easing = MotionTokens.PageTurnSpring
+                )
+            )
         }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val p = progress.value
+                val inv = 1f - p
+                val dir = if (isForward) 1f else -1f
+                alpha = p.coerceIn(0f, 1f)
+                translationX = inv * dir * 28.dp.toPx()
+                rotationY = inv * (-8f * dir)
+                val s = 0.98f + 0.02f * p.coerceIn(0f, 1f)
+                scaleX = s
+                scaleY = s
+                cameraDistance = 14f * density
+            }
     ) {
         content()
     }
@@ -596,73 +503,77 @@ private fun OnboardingTopStepRail(
     onSkip: () -> Unit
 ) {
     val palette = MomeTheme.palette
+    val reduced = rememberReducedMotionEnabled()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        if (onBackStep != null) {
-            IconButton(onClick = onBackStep, modifier = Modifier.size(40.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // 32dp rounded paper back button (hidden on step 0 without shifting step bars)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .graphicsLayer { alpha = if (onBackStep != null) 1f else 0f }
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.surface.copy(alpha = 0.92f))
+                    .border(1.dp, palette.hairline, RoundedCornerShape(10.dp))
+                    .clickable(enabled = onBackStep != null) { onBackStep?.invoke() },
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.ArrowBack,
                     contentDescription = "上一步",
                     tint = palette.inkPrimary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
-        } else {
+
+            // 4 horizontal step pill bars (active expands 18dp -> 32dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                FourPointStarVector(size = 14.dp, color = palette.accent)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "01 / 04",
-                    fontFamily = TabularMonoFamily,
-                    fontSize = 12.sp,
-                    color = palette.inkSecondary
-                )
-            }
-        }
-
-        // Architectural 4-diamond progression strip
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            for (idx in 0 until totalSteps) {
-                val active = idx == currentStep
-                val passed = idx < currentStep
-                GeometricDiamond(
-                    size = if (active) 8.dp else 5.dp,
-                    color = when {
-                        active -> palette.accent
-                        passed -> palette.accent.copy(alpha = 0.55f)
-                        else -> palette.hairlineStrong
-                    }
-                )
-                if (idx < totalSteps - 1) {
+                for (idx in 0 until totalSteps) {
+                    val active = idx == currentStep
+                    val done = idx < currentStep
+                    val barWidth by animateDpAsState(
+                        targetValue = if (active) 32.dp else 18.dp,
+                        animationSpec = if (reduced) tween(1) else tween(320, easing = MotionTokens.EditorialFastOut),
+                        label = "stepBarW_$idx"
+                    )
                     Box(
                         modifier = Modifier
-                            .width(18.dp)
-                            .height(1.dp)
-                            .background(if (passed) palette.accent.copy(alpha = 0.55f) else palette.hairlineStrong)
+                            .width(barWidth)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                when {
+                                    active -> palette.accent
+                                    done -> palette.accent.copy(alpha = 0.5f)
+                                    else -> palette.hairlineStrong
+                                }
+                            )
                     )
                 }
             }
         }
 
         Text(
-            text = "跳过",
-            style = MaterialTheme.typography.labelLarge,
+            text = "跳过引导",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
             color = palette.inkSecondary,
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onSkip)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
         )
     }
 }
@@ -676,62 +587,55 @@ private fun OnboardingActWelcome(
     val palette = MomeTheme.palette
     val reduced = rememberReducedMotionEnabled()
 
-    // 3-tier staggered plaque animation (45ms cascade like reference video!)
     val p0 = remember { Animatable(if (reduced) 1f else 0f) }
     val p1 = remember { Animatable(if (reduced) 1f else 0f) }
     val p2 = remember { Animatable(if (reduced) 1f else 0f) }
     val p3 = remember { Animatable(if (reduced) 1f else 0f) }
 
     LaunchedEffect(stageReady, reduced) {
-        if (stageReady && !reduced) {
-            launch { p0.animateTo(1f, tween(340, easing = MotionTokens.EditorialExpoOut)) }
-            delay(55)
-            launch { p1.animateTo(1f, tween(340, easing = MotionTokens.EditorialExpoOut)) }
-            delay(55)
-            launch { p2.animateTo(1f, tween(340, easing = MotionTokens.EditorialExpoOut)) }
-            delay(55)
-            launch { p3.animateTo(1f, tween(340, easing = MotionTokens.EditorialExpoOut)) }
-        } else if (reduced) {
+        if (reduced) {
             p0.snapTo(1f); p1.snapTo(1f); p2.snapTo(1f); p3.snapTo(1f)
+        } else if (stageReady) {
+            launch { p0.animateTo(1f, tween(360, easing = MotionTokens.EditorialFastOut)) }
+            delay(85)
+            launch { p1.animateTo(1f, tween(400, easing = MotionTokens.EditorialFastOut)) }
+            delay(70)
+            launch { p2.animateTo(1f, tween(400, easing = MotionTokens.EditorialFastOut)) }
+            delay(70)
+            launch { p3.animateTo(1f, tween(400, easing = MotionTokens.EditorialFastOut)) }
         }
     }
-
-    val infiniteTransition = rememberInfiniteTransition(label = "welcomeStarBreath")
-    val haloAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.75f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "welcomeHalo"
-    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 22.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
-            Spacer(Modifier.height(10.dp))
-            // Hero Editorial Header Lockup
+            Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.graphicsLayer {
-                    alpha = p0.value
-                    translationY = (1f - p0.value) * 20f
+                    val v = p0.value
+                    alpha = v
+                    translationY = (1f - v) * 16.dp.toPx()
                 }
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(palette.accentSoft)
-                            .border(0.75.dp, palette.accent.copy(alpha = haloAlpha), RoundedCornerShape(10.dp)),
+                            .border(1.dp, palette.accent.copy(alpha = 0.75f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         FourPointStarVector(size = 16.dp, color = palette.accent)
                     }
-                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = "WELCOME TO MOMEWORD",
                         fontFamily = TabularMonoFamily,
@@ -740,46 +644,47 @@ private fun OnboardingActWelcome(
                         color = palette.accent
                     )
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
                     text = "MomeWord",
                     fontFamily = EditorialSerifFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 42.sp,
-                    lineHeight = 46.sp,
+                    fontSize = 40.sp,
+                    lineHeight = 44.sp,
+                    letterSpacing = (-0.5).sp,
                     color = palette.inkPrimary
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "把每个单词放回真实的语境、词根与记忆曲线里。",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = palette.inkSecondary,
-                    lineHeight = 25.sp
+                    lineHeight = 23.sp
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             BilateralHairlineRule(visible = stageReady)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // 3 Core Pillars (staggered editorial plaques)
             val pillars = listOf(
                 Triple("01", "免密钥开箱双语词典", "不配 API Key 也能自动直显英文释义、常考/生义、词性变形、自然例句朗读与常用词组，并永久本地离线缓存。"),
                 Triple("02", "连续记忆留存曲线与自由定时", "采用 FSRS 幂律遗忘模型实时量化留存率，支持为任意单词、词组与俗语单独设定系统托管或精准自由定时。"),
                 Triple("03", "BYOK AI 词根联想与英语私教", "可自带 DeepSeek / OpenAI / Gemini 等密钥，解锁词根辨析、趣味巧记、俗语「问起源」与学习状态感知对话。")
             )
             val anims = listOf(p1, p2, p3)
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 pillars.forEachIndexed { idx, (indexCode, title, desc) ->
-                    val anim = anims[idx].value
+                    val anim = anims[idx]
                     LiquidGlassSurface(
-                        cornerRadius = 20.dp,
-                        elevation = 6.dp,
+                        cornerRadius = 18.dp,
+                        elevation = 4.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
-                                alpha = anim
-                                translationY = (1f - anim) * 26f
+                                val v = anim.value
+                                alpha = v
+                                translationY = (1f - v) * 16.dp.toPx()
                             }
                     ) {
                         Row(
@@ -792,7 +697,7 @@ private fun OnboardingActWelcome(
                                 text = indexCode,
                                 fontFamily = TabularMonoFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = palette.accent,
                                 modifier = Modifier.padding(top = 2.dp, end = 12.dp)
                             )
@@ -801,14 +706,15 @@ private fun OnboardingActWelcome(
                                     text = title,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
                                     color = palette.inkPrimary
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(3.dp))
                                 Text(
                                     text = desc,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.inkSecondary,
-                                    lineHeight = 19.sp
+                                    lineHeight = 18.sp
                                 )
                             }
                         }
@@ -817,11 +723,11 @@ private fun OnboardingActWelcome(
             }
         }
 
-        Column(modifier = Modifier.padding(top = 22.dp, bottom = 10.dp)) {
+        Column(modifier = Modifier.padding(top = 18.dp, bottom = 12.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(52.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(palette.ctaFill)
                     .clickable(onClick = onStartSetup),
@@ -830,7 +736,8 @@ private fun OnboardingActWelcome(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "开始快速配置（3 步 · 约 30 秒）",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ctaInk
                     )
@@ -839,11 +746,11 @@ private fun OnboardingActWelcome(
                         Icons.AutoMirrored.Outlined.ArrowForward,
                         contentDescription = null,
                         tint = palette.ctaInk,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -854,7 +761,8 @@ private fun OnboardingActWelcome(
             ) {
                 Text(
                     text = "使用默认配置，直接进入主界面",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = palette.inkSecondary
                 )
             }
@@ -862,7 +770,6 @@ private fun OnboardingActWelcome(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OnboardingActPreferences(
     settings: UserSettingsUi,
@@ -888,46 +795,60 @@ private fun OnboardingActPreferences(
     ) {
         Column {
             Text(
-                text = "设定学习节奏与发音",
-                style = MaterialTheme.typography.headlineMedium,
+                text = "学习节律与发音",
+                fontFamily = EditorialSerifFamily,
                 fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
                 color = palette.inkPrimary
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "以下偏好随时可以在「设置」中微调。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.inkSecondary
+                text = "设定每日目标与遗忘预警阈值，所有参数稍后均可在「设置」中随时调整。",
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 13.sp,
+                color = palette.inkSecondary,
+                lineHeight = 19.sp
             )
             Spacer(Modifier.height(16.dp))
 
             // Daily Goal
-            LiquidGlassSurface(cornerRadius = 20.dp, elevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            LiquidGlassSurface(cornerRadius = 18.dp, elevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("每日学习目标", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.inkPrimary)
-                        Text("${settings.dailyGoal} 词 / 日", fontFamily = TabularMonoFamily, fontSize = 13.sp, color = palette.accent, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "每日新学 / 复习目标",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.inkSecondary
+                        )
+                        Text(
+                            "${settings.dailyGoal} 词/天",
+                            fontFamily = TabularMonoFamily,
+                            fontSize = 12.sp,
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf(10, 20, 30, 50).forEach { goal ->
+                        listOf(10, 20, 35, 50).forEach { goal ->
                             val selected = settings.dailyGoal == goal
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .height(40.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) palette.ctaFill else palette.surfaceSubtle)
+                                    .background(if (selected) palette.accentSoft else palette.surfaceSubtle)
                                     .border(
-                                        0.75.dp,
-                                        if (selected) palette.ctaFill else palette.hairlineStrong,
+                                        1.dp,
+                                        if (selected) palette.accent else palette.hairlineStrong,
                                         RoundedCornerShape(12.dp)
                                     )
                                     .clickable { onUpdateDailyGoal(goal) },
@@ -938,7 +859,7 @@ private fun OnboardingActPreferences(
                                     fontFamily = TabularMonoFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp,
-                                    color = if (selected) palette.ctaInk else palette.inkPrimary
+                                    color = if (selected) palette.accent else palette.inkPrimary
                                 )
                             }
                         }
@@ -948,10 +869,28 @@ private fun OnboardingActPreferences(
 
             Spacer(Modifier.height(12.dp))
 
-            // Accent + Live Sample Sentence Audio Preview!
-            LiquidGlassSurface(cornerRadius = 20.dp, elevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("优先朗读口音（单词与例句通用）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.inkPrimary)
+            // Accent + Live Sample Sentence Preview
+            LiquidGlassSurface(cornerRadius = 18.dp, elevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "默认发音口音",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.inkSecondary
+                        )
+                        Text(
+                            if (settings.accentPreference == AccentPreference.UK) "英音 UK" else "美音 US",
+                            fontFamily = TabularMonoFamily,
+                            fontSize = 12.sp,
+                            color = palette.accentWarm,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -962,7 +901,7 @@ private fun OnboardingActPreferences(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .height(40.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (selected) palette.accentSoft else palette.surfaceSubtle)
                                     .border(
@@ -974,8 +913,9 @@ private fun OnboardingActPreferences(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (acc == AccentPreference.US) "美式发音 · US" else "英式发音 · UK",
+                                    text = if (acc == AccentPreference.US) "美音 (US)" else "英音 (UK)",
                                     style = MaterialTheme.typography.labelLarge,
+                                    fontSize = 13.sp,
                                     color = if (selected) palette.accent else palette.inkPrimary,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -989,14 +929,15 @@ private fun OnboardingActPreferences(
                             .clip(RoundedCornerShape(12.dp))
                             .background(palette.surfaceSubtle.copy(alpha = 0.8f))
                             .clickable { onSpeakSampleSentence("Clear context makes every word unforgettable.") }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
                                 text = "Clear context makes every word unforgettable.",
-                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = EditorialSerifFamily,
+                                fontSize = 13.sp,
                                 color = palette.inkPrimary
                             )
                             Text(
@@ -1009,7 +950,7 @@ private fun OnboardingActPreferences(
                             Icons.AutoMirrored.Outlined.VolumeUp,
                             contentDescription = "试听例句",
                             tint = palette.accent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -1017,12 +958,28 @@ private fun OnboardingActPreferences(
 
             Spacer(Modifier.height(12.dp))
 
-            // Retention Curve Threshold + Phrase/Idiom Switch + Notification Permission
-            LiquidGlassSurface(cornerRadius = 20.dp, elevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("记忆曲线提醒阈值", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.inkPrimary)
-                    Spacer(Modifier.height(4.dp))
-                    Text("当单词留存率跌破该阈值时，系统自动推送复习提醒。", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+            // Retention Threshold + Phrase/Idiom Switch + Notification Permission
+            LiquidGlassSurface(cornerRadius = 18.dp, elevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "记忆曲线预警阈值",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.inkSecondary
+                        )
+                        Text(
+                            "${(settings.retentionThreshold * 100).roundToInt()}%",
+                            fontFamily = TabularMonoFamily,
+                            fontSize = 12.sp,
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1033,7 +990,7 @@ private fun OnboardingActPreferences(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(42.dp)
+                                    .height(40.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (selected) palette.accentSoft else palette.surfaceSubtle)
                                     .border(1.dp, if (selected) palette.accent else palette.hairlineStrong, RoundedCornerShape(12.dp))
@@ -1084,7 +1041,7 @@ private fun OnboardingActPreferences(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable(onClick = onRequestNotificationPermission)
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1124,9 +1081,9 @@ private fun OnboardingActPreferences(
             contentAlignment = Alignment.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("下一步 · 选择第一本词书", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.ctaInk)
+                Text("下一步：选择词书", style = MaterialTheme.typography.labelLarge, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.ctaInk)
                 Spacer(Modifier.width(8.dp))
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = palette.ctaInk, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = palette.ctaInk, modifier = Modifier.size(17.dp))
             }
         }
     }
@@ -1141,9 +1098,7 @@ private fun OnboardingActWordbookPicker(
     onNext: () -> Unit
 ) {
     val palette = MomeTheme.palette
-    val featuredBooks = remember(onlineCatalog) {
-        onlineCatalog.take(8)
-    }
+    val featuredBooks = remember(onlineCatalog) { onlineCatalog.take(8) }
     val downloadedNames = remember(wordbooks) { wordbooks.map { it.name }.toSet() }
 
     Column(
@@ -1152,15 +1107,17 @@ private fun OnboardingActWordbookPicker(
             .padding(horizontal = 22.dp, vertical = 8.dp)
     ) {
         Text(
-            text = "挑选你的第一本词书",
-            style = MaterialTheme.typography.headlineMedium,
+            text = "选择初始词书",
+            fontFamily = EditorialSerifFamily,
             fontWeight = FontWeight.Bold,
+            fontSize = 26.sp,
             color = palette.inkPrimary
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = "点击任意词书即刻高速下载并永久离线保存（全部 14 套全量词书及本地导入随时可在「学习 -> 词书」查看）。",
+            text = "点击任意词书即刻高速下载并永久离线保存；进入后也可在联网广场拉取 14 套全量词书或导入本地词书。",
             style = MaterialTheme.typography.bodySmall,
+            fontSize = 13.sp,
             color = palette.inkSecondary,
             lineHeight = 19.sp
         )
@@ -1177,8 +1134,9 @@ private fun OnboardingActWordbookPicker(
                 val alreadyDownloaded = item.name in downloadedNames
                 LiquidGlassSurface(
                     cornerRadius = 18.dp,
-                    borderAccent = if (alreadyDownloaded) palette.safeGreen else null,
-                    elevation = 5.dp,
+                    tintColor = if (alreadyDownloaded) palette.accentSoft else null,
+                    borderAccent = if (alreadyDownloaded) palette.accent else null,
+                    elevation = 4.dp,
                     onClick = {
                         if (!alreadyDownloaded && downloadingBookId == null) {
                             onDownloadOnlineBook(item)
@@ -1189,25 +1147,23 @@ private fun OnboardingActWordbookPicker(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 15.dp, vertical = 13.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = item.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.inkPrimary
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                EditorialTag(item.estimatedCount, palette.accentSoft, palette.accent)
-                            }
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.inkPrimary
+                            )
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                text = item.description,
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "${item.estimatedCount} · ${item.description}",
+                                fontFamily = TabularMonoFamily,
+                                fontSize = 11.sp,
                                 color = palette.inkSecondary
                             )
                         }
@@ -1217,17 +1173,16 @@ private fun OnboardingActWordbookPicker(
                                 strokeWidth = 2.dp,
                                 color = palette.accent
                             )
-                            alreadyDownloaded -> Icon(
-                                Icons.Outlined.CheckCircle,
-                                contentDescription = "已下载",
-                                tint = palette.safeGreen,
-                                modifier = Modifier.size(22.dp)
+                            alreadyDownloaded -> EditorialTag(
+                                text = "已下载",
+                                containerColor = palette.accentWarmSoft,
+                                contentColor = palette.accentWarm
                             )
                             else -> Icon(
                                 Icons.Outlined.CloudDownload,
                                 contentDescription = "下载词书",
                                 tint = palette.accent,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
@@ -1250,13 +1205,14 @@ private fun OnboardingActWordbookPicker(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (hasDownloaded) "已选好词书 · 下一步" else "稍后再选 · 下一步",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = if (hasDownloaded) "下一步：AI 联想配置" else "稍后再选：AI 联想配置",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.ctaInk
                 )
                 Spacer(Modifier.width(8.dp))
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = palette.ctaInk, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = palette.ctaInk, modifier = Modifier.size(17.dp))
             }
         }
     }
@@ -1287,29 +1243,49 @@ private fun OnboardingActAiSetup(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "配置 AI 学习助手（可选）",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.inkPrimary
-                )
-            }
-            Spacer(Modifier.height(6.dp))
             Text(
-                text = "完全可选：不配置 API Key 也能完整使用双语词典、例句朗读与记忆曲线。填入自己的密钥（本机硬件 AES-256 加密存储）后即可解锁词根联想、俗语「问起源」与 AI 英语私教。",
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkSecondary,
-                lineHeight = 20.sp
+                text = "AI 学习助手 (BYOK)",
+                fontFamily = EditorialSerifFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
+                color = palette.inkPrimary
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "自带密钥直连 OpenAI 兼容接口，Key 仅经硬件 AES-256 加密存储于本地设备；不配置也能完整使用双语词典与记忆曲线。",
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 13.sp,
+                color = palette.inkSecondary,
+                lineHeight = 19.sp
+            )
+            Spacer(Modifier.height(16.dp))
 
-            LiquidGlassSurface(cornerRadius = 20.dp, elevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
+            LiquidGlassSurface(
+                cornerRadius = 18.dp,
+                borderAccent = palette.accentPlum,
+                elevation = 4.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("选择模型服务商", style = MaterialTheme.typography.labelLarge, color = palette.inkSecondary)
-                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "模型预设",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.accentPlum
+                        )
+                        Text(
+                            "OpenAI-Compatible",
+                            fontFamily = TabularMonoFamily,
+                            fontSize = 11.sp,
+                            color = palette.inkTertiary
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1318,9 +1294,9 @@ private fun OnboardingActAiSetup(
                             val selected = preset == selectedPreset
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(if (selected) palette.accentSoft else palette.surfaceSubtle)
-                                    .border(1.dp, if (selected) palette.accent else palette.hairlineStrong, RoundedCornerShape(10.dp))
+                                    .border(1.dp, if (selected) palette.accent else palette.hairlineStrong, RoundedCornerShape(12.dp))
                                     .clickable {
                                         selectedPreset = preset
                                         if (preset != AiProviderPreset.CUSTOM) {
@@ -1328,13 +1304,13 @@ private fun OnboardingActAiSetup(
                                             modelName = preset.defaultModel
                                         }
                                     }
-                                    .padding(horizontal = 11.dp, vertical = 7.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Text(
                                     text = preset.displayName,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (selected) palette.accent else palette.inkPrimary,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -1344,8 +1320,9 @@ private fun OnboardingActAiSetup(
                     OutlinedTextField(
                         value = apiKey,
                         onValueChange = { apiKey = it },
-                        label = { Text("API Key（留空可直接跳过）") },
+                        label = { Text("API Key（可稍后在设置填写）") },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { showKey = !showKey }) {
@@ -1355,6 +1332,10 @@ private fun OnboardingActAiSetup(
                                 )
                             }
                         },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.accentPlum,
+                            unfocusedBorderColor = palette.hairlineStrong
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -1364,6 +1345,11 @@ private fun OnboardingActAiSetup(
                         onValueChange = { modelName = it },
                         label = { Text("模型名称（Model）") },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.accentPlum,
+                            unfocusedBorderColor = palette.hairlineStrong
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -1374,6 +1360,11 @@ private fun OnboardingActAiSetup(
                             onValueChange = { baseUrl = it },
                             label = { Text("Base URL（OpenAI 兼容地址）") },
                             singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = palette.accentPlum,
+                                unfocusedBorderColor = palette.hairlineStrong
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -1394,17 +1385,17 @@ private fun OnboardingActAiSetup(
                                 .fillMaxWidth()
                                 .height(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(palette.accentSoft)
-                                .border(0.75.dp, palette.accent.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                                .background(palette.accentPlumSoft)
+                                .border(1.dp, palette.accentPlum.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                                 .clickable(enabled = !isTestingAi) {
                                     onTestAiConnection(baseUrl, modelName, apiKey)
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             if (isTestingAi) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = palette.accent)
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = palette.accentPlum)
                             } else {
-                                Text("测试 API 连通性", style = MaterialTheme.typography.labelLarge, color = palette.accent, fontWeight = FontWeight.SemiBold)
+                                Text("测试 API 连通性", style = MaterialTheme.typography.labelLarge, color = palette.accentPlum, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1416,7 +1407,7 @@ private fun OnboardingActAiSetup(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(52.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(palette.ctaFill)
                     .clickable {
@@ -1431,12 +1422,29 @@ private fun OnboardingActAiSetup(
                     FourPointStarVector(size = 15.dp, color = palette.ctaInk)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (apiKey.isNotBlank()) "保存密钥并开启 MomeWord" else "完成并开启 MomeWord",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = if (apiKey.isNotBlank()) "完成配置，开启 MomeWord" else "完成并开启 MomeWord",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ctaInk
                     )
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onFinish),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "暂不配置，直接进入",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.inkSecondary
+                )
             }
         }
     }

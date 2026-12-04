@@ -55,6 +55,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.momeword.app.BuildConfig
 import com.momeword.app.domain.model.AccentPreference
 import com.momeword.app.domain.model.AppIconStyle
 import com.momeword.app.domain.model.ThemePreference
@@ -64,6 +66,7 @@ import com.momeword.app.ui.components.AppIconPreviewBadge
 import com.momeword.app.ui.components.ArchitecturalSectionHeader
 import com.momeword.app.ui.components.EditorialTag
 import com.momeword.app.ui.components.LiquidGlassSurface
+import com.momeword.app.ui.theme.EditorialSerifFamily
 import com.momeword.app.ui.theme.MomeTheme
 import kotlin.math.roundToInt
 
@@ -95,22 +98,51 @@ fun SettingsScreen(
     val context = LocalContext.current
     val notifEnabled = ReviewNotificationHelper.canPostNotifications(context)
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 18.dp, bottom = 108.dp)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        // Editorial ghosted watermark matching momeword-ui_002.html
         Text(
-            text = "设置",
-            style = MaterialTheme.typography.headlineLarge,
-            color = palette.inkPrimary
+            text = "S",
+            fontFamily = EditorialSerifFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 200.sp,
+            lineHeight = 180.sp,
+            color = palette.watermark,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 10.dp, end = 8.dp)
         )
-        Spacer(Modifier.height(14.dp))
-        HorizontalDivider(thickness = 0.75.dp, color = palette.hairline)
-        Spacer(Modifier.height(20.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 18.dp, bottom = 108.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "设置与主题",
+                    fontFamily = EditorialSerifFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 23.sp,
+                    letterSpacing = (-0.4).sp,
+                    color = palette.inkPrimary
+                )
+                EditorialTag(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    containerColor = palette.surfaceSubtle,
+                    contentColor = palette.inkSecondary,
+                    borderColor = palette.hairline
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(thickness = 0.75.dp, color = palette.hairline)
+            Spacer(Modifier.height(20.dp))
 
         // Section 1: AI Learning Assistant Configuration ("配置学习助手")
         ArchitecturalSectionHeader(
@@ -377,42 +409,45 @@ fun SettingsScreen(
                 HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
                 Spacer(Modifier.height(14.dp))
 
-                // Part B: 6 Built-in System Main Launcher Icons
+                // Part B: 6 Built-in System Main Launcher Icons in crisp 3x2 Grid matching momeword-ui_002.html
                 Text(
-                    text = "或一键切换内置系统主图标（适配 Android 9–17 原生自适应图标）：",
+                    text = "或一键切换内置系统主图标（6 套自适应图标 · 适配 Android 9–17）：",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSecondary
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AppIconStyle.entries.forEach { style ->
-                        val selected = settings.appIconStyle == style
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (selected) palette.accentSoft else palette.surfaceSubtle.copy(alpha = 0.45f))
-                                .border(
-                                    width = if (selected) 1.25.dp else 0.75.dp,
-                                    color = if (selected) palette.accent else palette.hairline,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                .clickable { onUpdateAppIcon(style) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppIconStyle.entries.chunked(3).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            AppIconPreviewBadge(style = style, size = 54.dp)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = style.labelZh,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (selected) palette.accent else palette.inkPrimary
-                            )
+                            rowItems.forEach { style ->
+                                val selected = settings.appIconStyle == style
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (selected) palette.accentSoft else palette.surfaceSubtle.copy(alpha = 0.45f))
+                                        .border(
+                                            width = if (selected) 1.25.dp else 0.75.dp,
+                                            color = if (selected) palette.accent else palette.hairline,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { onUpdateAppIcon(style) }
+                                        .padding(horizontal = 6.dp, vertical = 10.dp)
+                                ) {
+                                    AppIconPreviewBadge(style = style, size = 46.dp)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = style.labelZh,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) palette.accent else palette.inkPrimary
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -625,8 +660,8 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("重温开场介绍与初始引导", style = MaterialTheme.typography.titleMedium, color = palette.inkPrimary)
-                        Text("再次观看开场动效并快速调整目标、发音、词书与 AI 配置", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                        Text("重播开屏初始化与引导动画", style = MaterialTheme.typography.titleMedium, color = palette.inkPrimary)
+                        Text("查看墨迹晕染幕与 4 步页面转场，快速调整偏好、词书与 AI 配置", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                     }
                     EditorialTag(text = "重新进入", containerColor = palette.accentSoft, contentColor = palette.accent)
                 }
@@ -681,6 +716,7 @@ fun SettingsScreen(
             style = MaterialTheme.typography.bodySmall,
             color = palette.inkTertiary
         )
+        }
     }
 }
 

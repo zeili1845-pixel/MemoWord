@@ -59,83 +59,86 @@ data class MomePalette(
 )
 
 /**
- * Editorial Light Porcelain × Botanical Pine-Jade × Burnished Champagne Bronze × Dusk Plum.
- * Eliminates sterile cold-blue monotony for warm, restful long-session reading comfort.
+ * Dusk Horizon (暮光词境 · 晨雾天幕) × Paper & Chrome Two-Tier Editorial System (Light).
+ * Retains the atmospheric Dawn Mist -> Lavender Cloud -> Sunset Peach twilight sky backdrop,
+ * paired with crisp matte-porcelain paper cards, deep midnight indigo typography,
+ * Sunset Coral focal accents, Warm Sunlit Amber highlights, and Nebula Indigo AI tones.
  */
 val LightMomePalette = MomePalette(
     isDark = false,
-    background = Color(0xFFF6F3EC),
-    surface = Color(0xFFFDFBF7),
+    background = Color(0xFFEDF0F7),       // Dawn mist twilight sky base
+    surface = Color(0xFFFAF8F3),          // Warm archival paper card surface
     surfaceElevated = Color(0xFFFFFFFF),
-    surfaceSubtle = Color(0xFFEEEAE0),
-    smokedOverlay = Color(0xEB15171A),
-    hairline = Color(0xFFE3DDD1),
-    hairlineStrong = Color(0xFFCBC3B4),
-    inkPrimary = Color(0xFF17191C),
-    inkSecondary = Color(0xFF535049),
-    inkTertiary = Color(0xFF868076),
-    watermark = Color(0x0C17191C),
-    accent = Color(0xFF1B6B63),           // Deep Botanical Pine-Jade
-    accentSoft = Color(0x161B6B63),
+    surfaceSubtle = Color(0xFFEDEAF1),    // Soft lavender-porcelain subtle tray
+    smokedOverlay = Color(0xEB131726),
+    hairline = Color(0x1A171C2E),         // Crisp indigo-tinted hairline (10%)
+    hairlineStrong = Color(0x2E171C2E),   // Quiet control border (18%)
+    inkPrimary = Color(0xFF171C2E),       // Deep midnight indigo ink
+    inkSecondary = Color(0xFF565D75),     // Dusk slate secondary ink
+    inkTertiary = Color(0xFF838AA3),      // Soft mist grey-indigo
+    watermark = Color(0x09171C2E),        // Whisper editorial watermark
+    accent = Color(0xFFD96443),           // Sunset Coral (Twilight Primary Accent)
+    accentSoft = Color(0x1FD96443),
     onAccent = Color(0xFFFFFFFF),
-    accentWarm = Color(0xFFB5762C),       // Burnished Champagne Bronze
-    accentWarmSoft = Color(0x1AB5762C),
-    accentPlum = Color(0xFF6B5A96),       // Muted Wisteria-Slate (AI signature)
-    accentPlumSoft = Color(0x166B5A96),
-    ctaFill = Color(0xFF1A1D21),
-    ctaInk = Color(0xFFF8F5EE),
-    safeGreen = Color(0xFF1D7A56),
-    safeGreenSoft = Color(0x161D7A56),
-    warningAmber = Color(0xFFB86B1A),
-    warningAmberSoft = Color(0x18B86B1A),
-    dangerCrimson = Color(0xFFB83B4B),
-    dangerCrimsonSoft = Color(0x16B83B4B),
-    archivalGround = Color(0xFF121518),
-    archivalSurface = Color(0xFF1B2024),
-    archivalInk = Color(0xFFF2EFE9),
-    archivalInkMuted = Color(0xFFA09C94),
+    accentWarm = Color(0xFFD1861E),       // Warm Sunlit Amber-Gold
+    accentWarmSoft = Color(0x1FD1861E),
+    accentPlum = Color(0xFF5E68C4),       // Nebula Periwinkle Indigo (AI signature)
+    accentPlumSoft = Color(0x1D5E68C4),
+    ctaFill = Color(0xFF171C2E),          // Deep Midnight Indigo matte CTA
+    ctaInk = Color(0xFFFDFBF6),
+    safeGreen = Color(0xFF1E7E5B),
+    safeGreenSoft = Color(0x1A1E7E5B),
+    warningAmber = Color(0xFFC9781A),
+    warningAmberSoft = Color(0x1DC9781A),
+    dangerCrimson = Color(0xFFC84355),
+    dangerCrimsonSoft = Color(0x1AC84355),
+    archivalGround = Color(0xFF0E1220),
+    archivalSurface = Color(0xFF171C30),
+    archivalInk = Color(0xFFF3F2EC),
+    archivalInkMuted = Color(0xFF9EA5BE),
     archivalHairline = Color(0x28FFFFFF),
-    archivalGold = Color(0xFFE2BE7E)
+    archivalGold = Color(0xFFE8C174)
 )
 
 /**
- * Obsidian Espresso-Graphite × Celadon Jade × Champagne Gold × Dusk Amethyst.
- * Warm moonlight typography avoids harsh night-time blue glare.
+ * Dusk Horizon (暮光词境 · 午夜星幕) × Paper & Chrome Two-Tier Editorial System (Dark).
+ * Deep midnight indigo -> twilight plum nebula sky, matte starlit paper cards,
+ * frost-moonlight typography, Warm Horizon Gold primary accent, and Stardust Lavender AI companion.
  */
 val DarkMomePalette = MomePalette(
     isDark = true,
-    background = Color(0xFF0E1012),
-    surface = Color(0xFF15191C),
-    surfaceElevated = Color(0xFF1C2126),
-    surfaceSubtle = Color(0xFF181D21),
-    smokedOverlay = Color(0xE80C0F12),
-    hairline = Color(0xFF272D34),
-    hairlineStrong = Color(0xFF3C444E),
-    inkPrimary = Color(0xFFF2EFE9),
-    inkSecondary = Color(0xFFA7A39A),
-    inkTertiary = Color(0xFF726F69),
-    watermark = Color(0x0EF2EFE9),
-    accent = Color(0xFF4DB8A8),           // Luminous Celadon Jade
-    accentSoft = Color(0x204DB8A8),
-    onAccent = Color(0xFF0A1715),
-    accentWarm = Color(0xFFE2B770),       // Warm Champagne Gold
-    accentWarmSoft = Color(0x20E2B770),
-    accentPlum = Color(0xFFA896E6),       // Soft Dusk Amethyst (AI signature)
-    accentPlumSoft = Color(0x20A896E6),
-    ctaFill = Color(0xFFEFE6D5),
-    ctaInk = Color(0xFF14171A),
-    safeGreen = Color(0xFF48CE98),
-    safeGreenSoft = Color(0x1E48CE98),
-    warningAmber = Color(0xFFF0B45A),
-    warningAmberSoft = Color(0x22F0B45A),
-    dangerCrimson = Color(0xFFE87A88),
-    dangerCrimsonSoft = Color(0x20E87A88),
-    archivalGround = Color(0xFF0B0D0F),
-    archivalSurface = Color(0xFF14181C),
-    archivalInk = Color(0xFFF4F1EB),
-    archivalInkMuted = Color(0xFF9E9A92),
+    background = Color(0xFF0B1020),       // Deep midnight twilight sky
+    surface = Color(0xFF161B2E),          // Starlit midnight paper card
+    surfaceElevated = Color(0xFF1E243C),
+    surfaceSubtle = Color(0xFF1C2238),    // Quiet starlit tray
+    smokedOverlay = Color(0xEC080B16),
+    hairline = Color(0x1CFFFFFF),         // Subtle frost hairline (11%)
+    hairlineStrong = Color(0x30FFFFFF),
+    inkPrimary = Color(0xFFF3F3F8),       // Frost moonlight ivory
+    inkSecondary = Color(0xFFA4ABCA),     // Starlight silver
+    inkTertiary = Color(0xFF707796),      // Twilight ash
+    watermark = Color(0x0AF3F3F8),
+    accent = Color(0xFFF2B668),           // Warm Horizon Amber-Gold
+    accentSoft = Color(0x24F2B668),
+    onAccent = Color(0xFF14110D),
+    accentWarm = Color(0xFFF5C96B),       // Luminous Sunlit Gold
+    accentWarmSoft = Color(0x24F5C96B),
+    accentPlum = Color(0xFF9EA8FF),       // Stardust Nebula Lavender (AI signature)
+    accentPlumSoft = Color(0x249EA8FF),
+    ctaFill = Color(0xFFF3EBDD),          // Warm Moonlit Ivory CTA
+    ctaInk = Color(0xFF131726),
+    safeGreen = Color(0xFF56D4A2),
+    safeGreenSoft = Color(0x2056D4A2),
+    warningAmber = Color(0xFFF2B668),
+    warningAmberSoft = Color(0x24F2B668),
+    dangerCrimson = Color(0xFFF07B8B),
+    dangerCrimsonSoft = Color(0x22F07B8B),
+    archivalGround = Color(0xFF080B16),
+    archivalSurface = Color(0xFF12172A),
+    archivalInk = Color(0xFFF5F5FA),
+    archivalInkMuted = Color(0xFF98A0BC),
     archivalHairline = Color(0x26FFFFFF),
-    archivalGold = Color(0xFFE8C98A)
+    archivalGold = Color(0xFFEAC87E)
 )
 
 val LocalMomePalette = staticCompositionLocalOf { LightMomePalette }

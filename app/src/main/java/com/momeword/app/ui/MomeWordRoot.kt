@@ -47,7 +47,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,12 +61,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.momeword.app.domain.model.StudyCardItem
 import com.momeword.app.domain.model.TodayReviewedItemUi
+import com.momeword.app.ui.components.ChromeFloatingSurface
 import com.momeword.app.ui.components.LiquidGlassAmbientBackdrop
-import com.momeword.app.ui.components.LiquidGlassSurface
 import com.momeword.app.ui.components.ScheduleEditorSheet
 import com.momeword.app.ui.motion.InteractivePredictiveBackOverlay
 import com.momeword.app.ui.motion.MotionTokens
+import com.momeword.app.ui.motion.PredictiveOverlayState
 import com.momeword.app.ui.motion.rememberReducedMotionEnabled
+import com.momeword.app.ui.motion.underlyingRevealLayer
 import com.momeword.app.ui.screens.AiAssistantConfigScreen
 import com.momeword.app.ui.screens.AiTutorChatScreen
 import com.momeword.app.ui.screens.DictationScreen
@@ -87,6 +88,87 @@ enum class PrimaryTab(val label: String, val icon: ImageVector) {
     AI_CHAT("AI 助手", Icons.Outlined.AutoAwesome),
     SCHEDULE("日程", Icons.Outlined.CalendarMonth),
     SETTINGS("设置", Icons.Outlined.Tune)
+}
+
+/**
+ * Warm Yellowish-Light Gradient Spectrum (暖阳黄光渐变) for the 4 bottom navigation buttons.
+ * Contrasts cleanly against the Dusk Horizon twilight sky to prevent visual fatigue across sessions:
+ * Left-to-right sunlit progression: Morning Lemon-Gold -> Sunbeam Yellow -> Honey Candlelight -> Warm Amber-Gold.
+ */
+private data class WarmTabGradientStop(
+    val pillStart: Color,
+    val pillEnd: Color,
+    val activeInk: Color,
+    val dashColor: Color,
+    val idleTint: Color
+)
+
+@Composable
+private fun warmTabGradientStop(tab: PrimaryTab): WarmTabGradientStop {
+    val isDark = MomeTheme.palette.isDark
+    return if (isDark) {
+        when (tab) {
+            PrimaryTab.HOME -> WarmTabGradientStop(
+                pillStart = Color(0x52FFF0A6),
+                pillEnd = Color(0x36F7CE5B),
+                activeInk = Color(0xFFFFF09E),
+                dashColor = Color(0xFFFFEA80),
+                idleTint = Color(0x14FFEFA0)
+            )
+            PrimaryTab.AI_CHAT -> WarmTabGradientStop(
+                pillStart = Color(0x52FFE280),
+                pillEnd = Color(0x36F4BC46),
+                activeInk = Color(0xFFFFE178),
+                dashColor = Color(0xFFFFDA66),
+                idleTint = Color(0x14FFE07A)
+            )
+            PrimaryTab.SCHEDULE -> WarmTabGradientStop(
+                pillStart = Color(0x52FFD264),
+                pillEnd = Color(0x36EDA434),
+                activeInk = Color(0xFFFFD15C),
+                dashColor = Color(0xFFFFC74A),
+                idleTint = Color(0x14FFCE5E)
+            )
+            PrimaryTab.SETTINGS -> WarmTabGradientStop(
+                pillStart = Color(0x52FFC052),
+                pillEnd = Color(0x36E48F29),
+                activeInk = Color(0xFFFFBF4D),
+                dashColor = Color(0xFFFFB43B),
+                idleTint = Color(0x14FFBC4A)
+            )
+        }
+    } else {
+        when (tab) {
+            PrimaryTab.HOME -> WarmTabGradientStop(
+                pillStart = Color(0xE8FFF6C8),
+                pillEnd = Color(0xE0FDE186),
+                activeInk = Color(0xFF7A4B00),
+                dashColor = Color(0xFFE09F18),
+                idleTint = Color(0x45FFF3BE)
+            )
+            PrimaryTab.AI_CHAT -> WarmTabGradientStop(
+                pillStart = Color(0xE8FFEFBA),
+                pillEnd = Color(0xE0FBD46D),
+                activeInk = Color(0xFF7D4700),
+                dashColor = Color(0xFFDB9012),
+                idleTint = Color(0x45FFEBAD)
+            )
+            PrimaryTab.SCHEDULE -> WarmTabGradientStop(
+                pillStart = Color(0xE8FFE7AA),
+                pillEnd = Color(0xE0F8C456),
+                activeInk = Color(0xFF804200),
+                dashColor = Color(0xFFD48110),
+                idleTint = Color(0x45FFE29C)
+            )
+            PrimaryTab.SETTINGS -> WarmTabGradientStop(
+                pillStart = Color(0xE8FFDE9B),
+                pillEnd = Color(0xE0F3B445),
+                activeInk = Color(0xFF823D04),
+                dashColor = Color(0xFFCA720E),
+                idleTint = Color(0x45FFD98D)
+            )
+        }
+    }
 }
 
 @Composable
@@ -134,12 +216,12 @@ fun MomeWordRoot(
     var globalScheduleEditCard by remember { mutableStateOf<StudyCardItem?>(null) }
     var plannerScheduleEditItem by remember { mutableStateOf<TodayReviewedItemUi?>(null) }
 
-    // Real-time predictive-back progress per overlay layer so underlying screens stay alive!
-    var wordbooksBackProgress by remember { mutableFloatStateOf(0f) }
-    var dictationBackProgress by remember { mutableFloatStateOf(0f) }
-    var studyBackProgress by remember { mutableFloatStateOf(0f) }
-    var plannerBackProgress by remember { mutableFloatStateOf(0f) }
-    var aiConfigBackProgress by remember { mutableFloatStateOf(0f) }
+    // Fresh zero-recomposition PredictiveOverlayState created per overlay presentation
+    val wordbooksOverlayState = remember(showWordbooksOverlay) { PredictiveOverlayState() }
+    val dictationOverlayState = remember(showDictationOverlay) { PredictiveOverlayState() }
+    val studyOverlayState = remember(studyState.isActive) { PredictiveOverlayState() }
+    val plannerOverlayState = remember(showTodayPlannerScreen) { PredictiveOverlayState() }
+    val aiConfigOverlayState = remember(showAiConfigScreen) { PredictiveOverlayState() }
 
     LaunchedEffect(Unit) {
         viewModel.toastEvents.collectLatest { message ->
@@ -148,14 +230,14 @@ fun MomeWordRoot(
     }
 
     val hasBaseOverlay = studyState.isActive || showTodayPlannerScreen || showWordbooksOverlay || showDictationOverlay || showAiConfigScreen
-    val baseRevealProgress = when {
-        showAiConfigScreen && !studyState.isActive && !showTodayPlannerScreen && !showWordbooksOverlay && !showDictationOverlay -> aiConfigBackProgress
-        showTodayPlannerScreen -> plannerBackProgress
-        studyState.isActive -> studyBackProgress
-        showDictationOverlay -> dictationBackProgress
-        showWordbooksOverlay -> wordbooksBackProgress
-        else -> 1f
-    }.coerceIn(0f, 1f)
+    val baseOverlayState: PredictiveOverlayState? = when {
+        showAiConfigScreen && !studyState.isActive && !showTodayPlannerScreen && !showWordbooksOverlay && !showDictationOverlay -> aiConfigOverlayState
+        showTodayPlannerScreen -> plannerOverlayState
+        studyState.isActive -> studyOverlayState
+        showDictationOverlay -> dictationOverlayState
+        showWordbooksOverlay -> wordbooksOverlayState
+        else -> null
+    }
 
     // Zero-flash startup gate: wait ~10ms for DataStore to emit onboardingCompleted before rendering main shell
     if (onboardingCompleted == null) {
@@ -213,16 +295,15 @@ fun MomeWordRoot(
         LiquidGlassAmbientBackdrop()
 
         // LAYER 1: Live Primary Tabs Shell (学习 · AI 助手 · 日程 · 设置)
-        val underScale = if (!hasBaseOverlay || reduced) 1f else 0.94f + 0.06f * baseRevealProgress
-        val underDimAlpha = if (!hasBaseOverlay) 0f else (1f - baseRevealProgress) * 0.36f
-
+        // Synchronized on GPU with active overlay via underlyingRevealLayer (ZERO recompositions!)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = underScale
-                    scaleY = underScale
-                }
+                .underlyingRevealLayer(
+                    hasOverlay = hasBaseOverlay,
+                    revealProvider = { baseOverlayState?.underlyingRevealFactor() ?: 1f },
+                    reduced = reduced
+                )
         ) {
             val useRail = maxWidth >= 600.dp
 
@@ -243,14 +324,14 @@ fun MomeWordRoot(
                             } else {
                                 val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                                 (slideInHorizontally(
-                                    animationSpec = tween(280, easing = MotionTokens.EditorialExpoOut),
-                                    initialOffsetX = { (it * 0.16f).toInt() * direction }
-                                ) + fadeIn(tween(240, easing = MotionTokens.EditorialExpoOut)))
+                                    animationSpec = tween(260, easing = MotionTokens.EditorialFastOut),
+                                    initialOffsetX = { (it * 0.14f).toInt() * direction }
+                                ) + fadeIn(tween(220, easing = MotionTokens.EditorialFastOut)))
                                     .togetherWith(
                                         slideOutHorizontally(
-                                            animationSpec = tween(220, easing = MotionTokens.EditorialExpoOut),
-                                            targetOffsetX = { -(it * 0.12f).toInt() * direction }
-                                        ) + fadeOut(tween(140))
+                                            animationSpec = tween(200, easing = MotionTokens.EditorialFastOut),
+                                            targetOffsetX = { -(it * 0.10f).toInt() * direction }
+                                        ) + fadeOut(tween(130))
                                     )
                             }
                         },
@@ -323,7 +404,7 @@ fun MomeWordRoot(
                         }
                     }
 
-                    // Floating Apple Liquid Glass Bottom Navigation Capsule
+                    // Floating Chrome Bottom Navigation Capsule with Warm Sunlit Yellow-Light Gradient
                     if (!useRail) {
                         FloatingLiquidGlassBottomBar(
                             currentTab = currentTab,
@@ -331,36 +412,25 @@ fun MomeWordRoot(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
-                                .padding(horizontal = 18.dp, vertical = 12.dp)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         )
                     }
                 }
             }
-
-            if (underDimAlpha > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = underDimAlpha))
-                )
-            }
         }
 
-        // LAYER 2A: Wordbooks Manager & Online Plaza (launched from 「学习」 with Predictive Back!)
+        // LAYER 2A: Wordbooks Manager & Online Plaza (silky GPU Predictive Back!)
         if (showWordbooksOverlay) {
-            val wbUnderScale = if (!studyState.isActive || reduced) 1f else 0.94f + 0.06f * studyBackProgress
             InteractivePredictiveBackOverlay(
+                state = wordbooksOverlayState,
                 enabled = !studyState.isActive && !showAiConfigScreen,
-                onProgressChanged = { wordbooksBackProgress = it },
-                onDismiss = {
-                    wordbooksBackProgress = 0f
-                    showWordbooksOverlay = false
-                },
-                modifier = Modifier.graphicsLayer {
-                    scaleX = wbUnderScale
-                    scaleY = wbUnderScale
-                }
-            ) {
+                onDismiss = { showWordbooksOverlay = false },
+                modifier = Modifier.underlyingRevealLayer(
+                    hasOverlay = studyState.isActive,
+                    revealProvider = { studyOverlayState.underlyingRevealFactor() },
+                    reduced = reduced
+                )
+            ) { requestDismiss ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     LiquidGlassAmbientBackdrop()
                     WordbooksScreen(
@@ -377,25 +447,19 @@ fun MomeWordRoot(
                             viewModel.startStudySession(focusItem = type to id)
                         },
                         onEditItemSchedule = { globalScheduleEditCard = it },
-                        onBack = {
-                            wordbooksBackProgress = 0f
-                            showWordbooksOverlay = false
-                        }
+                        onBack = requestDismiss
                     )
                 }
             }
         }
 
-        // LAYER 2B: Random Dictation Overlay (已学单词选词随机报听写 + Predictive Back!)
+        // LAYER 2B: Random Dictation Overlay (silky GPU Predictive Back!)
         if (showDictationOverlay) {
             InteractivePredictiveBackOverlay(
+                state = dictationOverlayState,
                 enabled = !studyState.isActive && !showAiConfigScreen,
-                onProgressChanged = { dictationBackProgress = it },
-                onDismiss = {
-                    dictationBackProgress = 0f
-                    showDictationOverlay = false
-                }
-            ) {
+                onDismiss = { showDictationOverlay = false }
+            ) { requestDismiss ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     LiquidGlassAmbientBackdrop()
                     DictationScreen(
@@ -405,38 +469,29 @@ fun MomeWordRoot(
                         onSpeak = { text, accent -> viewModel.speak(text, accent) },
                         onMarkMistakesForReview = viewModel::recordDictationMistakes,
                         onScheduleWord = { globalScheduleEditCard = it },
-                        onBack = {
-                            dictationBackProgress = 0f
-                            showDictationOverlay = false
-                        }
+                        onBack = requestDismiss
                     )
                 }
             }
         }
 
-        // LAYER 2C: Study Cabin Overlay with Predictive Back
+        // LAYER 2C: Study Cabin Overlay (silky GPU Predictive Back!)
         if (studyState.isActive) {
-            val studyUnderScale = if (!showAiConfigScreen || reduced) 1f else 0.94f + 0.06f * aiConfigBackProgress
             InteractivePredictiveBackOverlay(
+                state = studyOverlayState,
                 enabled = !showAiConfigScreen,
-                onProgressChanged = { studyBackProgress = it },
-                onDismiss = {
-                    studyBackProgress = 0f
-                    viewModel.exitStudySession()
-                },
-                modifier = Modifier.graphicsLayer {
-                    scaleX = studyUnderScale
-                    scaleY = studyUnderScale
-                }
-            ) {
+                onDismiss = { viewModel.exitStudySession() },
+                modifier = Modifier.underlyingRevealLayer(
+                    hasOverlay = showAiConfigScreen,
+                    revealProvider = { aiConfigOverlayState.underlyingRevealFactor() },
+                    reduced = reduced
+                )
+            ) { requestDismiss ->
                 StudyScreen(
                     state = studyState,
                     settings = settings,
                     todayReviewedItems = todayReviewed,
-                    onExit = {
-                        studyBackProgress = 0f
-                        viewModel.exitStudySession()
-                    },
+                    onExit = requestDismiss,
                     onSwitchMode = viewModel::switchStudyMode,
                     onSpellingChange = viewModel::updateSpellingInput,
                     onCheckSpelling = viewModel::checkSpelling,
@@ -459,16 +514,13 @@ fun MomeWordRoot(
             }
         }
 
-        // LAYER 2D: Today's Review Planner Overlay with Predictive Back
+        // LAYER 2D: Today's Review Planner Overlay (silky GPU Predictive Back!)
         if (showTodayPlannerScreen) {
             InteractivePredictiveBackOverlay(
+                state = plannerOverlayState,
                 enabled = !showAiConfigScreen,
-                onProgressChanged = { plannerBackProgress = it },
-                onDismiss = {
-                    plannerBackProgress = 0f
-                    showTodayPlannerScreen = false
-                }
-            ) {
+                onDismiss = { showTodayPlannerScreen = false }
+            ) { requestDismiss ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     LiquidGlassAmbientBackdrop()
                     SessionCompletePlannerView(
@@ -477,35 +529,26 @@ fun MomeWordRoot(
                         todayItems = todayReviewed,
                         threshold = settings.retentionThreshold,
                         onConfigureItem = { plannerScheduleEditItem = it },
-                        onDone = {
-                            plannerBackProgress = 0f
-                            showTodayPlannerScreen = false
-                        }
+                        onDone = requestDismiss
                     )
                 }
             }
         }
 
-        // LAYER 3: AI Learning Assistant Config Overlay
+        // LAYER 3: AI Learning Assistant Config Overlay (silky GPU Predictive Back!)
         if (showAiConfigScreen) {
             InteractivePredictiveBackOverlay(
+                state = aiConfigOverlayState,
                 enabled = true,
-                onProgressChanged = { aiConfigBackProgress = it },
-                onDismiss = {
-                    aiConfigBackProgress = 0f
-                    showAiConfigScreen = false
-                }
-            ) {
+                onDismiss = { showAiConfigScreen = false }
+            ) { requestDismiss ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     LiquidGlassAmbientBackdrop()
                     AiAssistantConfigScreen(
                         config = settings.aiConfig,
                         isTesting = isTestingAi,
                         testStatus = aiTestStatus,
-                        onBack = {
-                            aiConfigBackProgress = 0f
-                            showAiConfigScreen = false
-                        },
+                        onBack = requestDismiss,
                         onTestConnection = viewModel::testAiConnection,
                         onSave = viewModel::saveAiConfig
                     )
@@ -597,17 +640,6 @@ fun MomeWordRoot(
 }
 
 @Composable
-private fun tabAccentColor(tab: PrimaryTab): Color {
-    val palette = MomeTheme.palette
-    return when (tab) {
-        PrimaryTab.HOME -> palette.accent           // Pine-Jade / Celadon
-        PrimaryTab.AI_CHAT -> palette.accentPlum    // Dusk Wisteria / Amethyst
-        PrimaryTab.SCHEDULE -> palette.accentWarm   // Burnished Champagne Bronze / Gold
-        PrimaryTab.SETTINGS -> palette.inkPrimary   // Editorial Charcoal / Moonlight Ink
-    }
-}
-
-@Composable
 private fun FloatingLiquidGlassBottomBar(
     currentTab: PrimaryTab,
     onSelectTab: (PrimaryTab) -> Unit,
@@ -617,21 +649,65 @@ private fun FloatingLiquidGlassBottomBar(
     val reduced = rememberReducedMotionEnabled()
     val tabs = PrimaryTab.entries
     val selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0)
-    val activeAccent by animateColorAsState(
-        targetValue = tabAccentColor(currentTab),
+    val activeStop = warmTabGradientStop(currentTab)
+
+    val pillStart by animateColorAsState(
+        targetValue = activeStop.pillStart,
         animationSpec = tween(260),
-        label = "bottomBarAccent"
+        label = "warmPillStart"
+    )
+    val pillEnd by animateColorAsState(
+        targetValue = activeStop.pillEnd,
+        animationSpec = tween(260),
+        label = "warmPillEnd"
+    )
+    val dashColor by animateColorAsState(
+        targetValue = activeStop.dashColor,
+        animationSpec = tween(260),
+        label = "warmDashColor"
     )
 
-    LiquidGlassSurface(
-        cornerRadius = 28.dp,
-        elevation = 16.dp,
+    val barWarmTint = if (palette.isDark) Color(0xE0151828) else Color(0xE6FFFDF6)
+    val barRimBrush = if (palette.isDark) {
+        Brush.horizontalGradient(
+            listOf(Color(0x55FFF0A6), Color(0x45FFDA66), Color(0x40FFC44A), Color(0x48F5A631))
+        )
+    } else {
+        Brush.horizontalGradient(
+            listOf(Color(0xFFFDF5D2), Color(0xFFFCE59A), Color(0xFFF8D272), Color(0xFFF2BE58))
+        )
+    }
+
+    ChromeFloatingSurface(
+        cornerRadius = 26.dp,
+        tintColor = barWarmTint,
+        borderBrush = barRimBrush,
+        elevation = 12.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = if (palette.isDark) {
+                            listOf(
+                                Color(0x16FFF0A6),
+                                Color(0x14FFE074),
+                                Color(0x14FFCC52),
+                                Color(0x16FFB83E)
+                            )
+                        } else {
+                            listOf(
+                                Color(0x3DFFF8D6),
+                                Color(0x3DFFF0B8),
+                                Color(0x3DFFE59A),
+                                Color(0x3DFFDA82)
+                            )
+                        }
+                    )
+                )
                 .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             val slotWidth = maxWidth / tabs.size
@@ -644,67 +720,75 @@ private fun FloatingLiquidGlassBottomBar(
                 label = "bottomNavIndicatorSlide"
             )
 
-            // Gliding Liquid Glass Active Capsule Pill
+            // Subtle 4-button progressive warm sunlit resting glow strip
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                tabs.forEach { tab ->
+                    val stop = warmTabGradientStop(tab)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(stop.idleTint)
+                    )
+                }
+            }
+
+            // Gliding Warm Yellow-Light Gradient Active Capsule Pill
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffsetX)
                     .width(slotWidth)
                     .fillMaxHeight()
                     .padding(horizontal = 2.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(
-                        Brush.verticalGradient(
-                            colors = if (palette.isDark) {
-                                listOf(
-                                    activeAccent.copy(alpha = 0.24f),
-                                    activeAccent.copy(alpha = 0.13f)
-                                )
-                            } else {
-                                listOf(
-                                    Color.White.copy(alpha = 0.88f),
-                                    activeAccent.copy(alpha = 0.14f)
-                                )
-                            }
-                        )
+                        Brush.linearGradient(colors = listOf(pillStart, pillEnd))
                     )
                     .border(
-                        width = 0.85.dp,
+                        width = 1.dp,
                         brush = Brush.linearGradient(
-                            colors = listOf(
-                                if (palette.isDark) Color(0x55FFFFFF) else Color(0xEEFFFFFF),
-                                activeAccent.copy(alpha = 0.48f)
-                            )
+                            colors = if (palette.isDark) {
+                                listOf(Color(0x88FFF0A6), dashColor.copy(alpha = 0.55f))
+                            } else {
+                                listOf(Color(0xF5FFFFFF), dashColor.copy(alpha = 0.55f))
+                            }
                         ),
-                        shape = RoundedCornerShape(22.dp)
+                        shape = RoundedCornerShape(20.dp)
                     )
             ) {
-                // Subtle bottom luminous rail dash riding inside the sliding pill
+                // Warm sunlit bottom indicator dash riding inside the gliding capsule
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 3.dp)
-                        .width(16.dp)
+                        .width(18.dp)
                         .height(2.5.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(activeAccent.copy(alpha = 0.78f))
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(dashColor)
                 )
             }
 
-            // 4 Interactive Tab Items layered cleanly above the gliding glass capsule
+            // 4 Interactive Tab Buttons layered cleanly above the warm yellow gradient capsule
             Row(
                 modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val inactiveWarmInk = if (palette.isDark) Color(0xFFCBBBA0) else Color(0xFF8A6F43)
                 tabs.forEach { tab ->
                     val selected = tab == currentTab
-                    val targetColor = if (selected) tabAccentColor(tab) else palette.inkTertiary
+                    val stop = warmTabGradientStop(tab)
+                    val targetColor = if (selected) stop.activeInk else inactiveWarmInk
                     val contentColor by animateColorAsState(
                         targetValue = targetColor,
                         animationSpec = tween(220),
                         label = "tabColor_${tab.name}"
                     )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 0.96f,
+                        targetValue = if (selected) 1.07f else 0.96f,
                         animationSpec = if (reduced) tween(1) else spring(
                             dampingRatio = 0.80f,
                             stiffness = 460f
@@ -717,7 +801,7 @@ private fun FloatingLiquidGlassBottomBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(20.dp))
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = null
@@ -740,7 +824,7 @@ private fun FloatingLiquidGlassBottomBar(
                         Text(
                             text = tab.label,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = contentColor
                         )
                     }
@@ -761,10 +845,22 @@ private fun LiquidGlassNavigationRail(
     val selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0)
     val itemHeight = 58.dp
     val itemSpacing = 12.dp
-    val activeAccent by animateColorAsState(
-        targetValue = tabAccentColor(currentTab),
+    val activeStop = warmTabGradientStop(currentTab)
+
+    val pillStart by animateColorAsState(
+        targetValue = activeStop.pillStart,
         animationSpec = tween(260),
-        label = "railAccent"
+        label = "railWarmStart"
+    )
+    val pillEnd by animateColorAsState(
+        targetValue = activeStop.pillEnd,
+        animationSpec = tween(260),
+        label = "railWarmEnd"
+    )
+    val dashColor by animateColorAsState(
+        targetValue = activeStop.dashColor,
+        animationSpec = tween(260),
+        label = "railWarmDash"
     )
     val indicatorOffsetY by animateDpAsState(
         targetValue = (itemHeight + itemSpacing) * selectedIndex,
@@ -775,7 +871,7 @@ private fun LiquidGlassNavigationRail(
         label = "railIndicatorSlideY"
     )
 
-    LiquidGlassSurface(
+    ChromeFloatingSurface(
         cornerRadius = 26.dp,
         elevation = 10.dp,
         modifier = Modifier
@@ -788,19 +884,28 @@ private fun LiquidGlassNavigationRail(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = if (palette.isDark) {
+                            listOf(Color(0x14FFF0A6), Color(0x12FFCC52), Color(0x14FFB83E))
+                        } else {
+                            listOf(Color(0x33FFF8D6), Color(0x33FFE8A3), Color(0x33FFDA82))
+                        }
+                    )
+                )
                 .padding(vertical = 18.dp, horizontal = 8.dp)
         ) {
-            // Vertical sliding glass indicator pill
+            // Vertical sliding warm yellow-light gradient pill
             Box(
                 modifier = Modifier
                     .offset(y = indicatorOffsetY)
                     .fillMaxWidth()
                     .height(itemHeight)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(activeAccent.copy(alpha = if (palette.isDark) 0.22f else 0.14f))
+                    .background(Brush.verticalGradient(listOf(pillStart, pillEnd)))
                     .border(
-                        width = 0.85.dp,
-                        color = activeAccent.copy(alpha = 0.50f),
+                        width = 0.9.dp,
+                        color = dashColor.copy(alpha = 0.55f),
                         shape = RoundedCornerShape(18.dp)
                     )
             )
@@ -809,10 +914,12 @@ private fun LiquidGlassNavigationRail(
                 verticalArrangement = Arrangement.spacedBy(itemSpacing),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val inactiveWarmInk = if (palette.isDark) Color(0xFFCBBBA0) else Color(0xFF8A6F43)
                 tabs.forEach { tab ->
                     val selected = tab == currentTab
+                    val stop = warmTabGradientStop(tab)
                     val contentColor by animateColorAsState(
-                        targetValue = if (selected) tabAccentColor(tab) else palette.inkTertiary,
+                        targetValue = if (selected) stop.activeInk else inactiveWarmInk,
                         animationSpec = tween(220),
                         label = "railColor_${tab.name}"
                     )
@@ -833,13 +940,13 @@ private fun LiquidGlassNavigationRail(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
                             tint = contentColor,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
                             text = tab.label,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = contentColor
                         )
                     }

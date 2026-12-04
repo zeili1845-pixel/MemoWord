@@ -73,10 +73,12 @@ import kotlin.math.sin
 object MotionTokens {
     val EditorialExpoOut = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     val EditorialFastOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val PageTurnSpring = CubicBezierEasing(0.19f, 1.12f, 0.24f, 1f)
     const val DURATION_MICRO = 140
     const val DURATION_STATE = 240
     const val DURATION_CEREMONY = 360
     const val DURATION_SHUTTER = 380
+    const val DURATION_PAGE_TURN = 420
 
     fun <T> precisionSpring() = spring<T>(
         dampingRatio = Spring.DampingRatioNoBouncy,

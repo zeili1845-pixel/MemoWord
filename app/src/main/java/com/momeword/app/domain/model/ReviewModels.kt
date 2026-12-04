@@ -35,8 +35,8 @@ enum class StudySessionMode(val labelZh: String) {
 
 enum class ThemePreference(val key: String, val labelZh: String) {
     SYSTEM("SYSTEM", "跟随系统"),
-    LIGHT("LIGHT", "浅色画册"),
-    DARK("DARK", "深渊墨青");
+    LIGHT("LIGHT", "晨雾暮光"),
+    DARK("DARK", "午夜星幕");
 
     companion object {
         fun fromKey(key: String): ThemePreference = entries.firstOrNull { it.key == key } ?: SYSTEM
@@ -51,12 +51,12 @@ enum class AppIconStyle(
     val fgHex: Long,
     val accentHex: Long
 ) {
-    ABYSSAL("ABYSSAL", "深渊极简", "com.momeword.app.LauncherAbyssal", 0xFF0A1116, 0xFFEDF2F7, 0xFF38BDF8),
-    LIQUID_FROST("LIQUID_FROST", "液态冰晶", "com.momeword.app.LauncherLiquidFrost", 0xFFEAF2FA, 0xFF0F1A2A, 0xFF0A84FF),
-    ARCHIVAL_GOLD("ARCHIVAL_GOLD", "赤金典藏", "com.momeword.app.LauncherArchivalGold", 0xFF14110E, 0xFFF5E6C8, 0xFFD9A648),
-    PRISM_AURORA("PRISM_AURORA", "极光棱镜", "com.momeword.app.LauncherPrismAurora", 0xFF13152A, 0xFFF3F4FF, 0xFFC084FC),
-    EDITORIAL_PAPER("EDITORIAL_PAPER", "素笺冷白", "com.momeword.app.LauncherEditorialPaper", 0xFFF6F4EE, 0xFF16191D, 0xFF0A66C2),
-    CELADON_MIST("CELADON_MIST", "晨雾青瓷", "com.momeword.app.LauncherCeladonMist", 0xFF122629, 0xFFEDF7F6, 0xFF34D399);
+    ABYSSAL("ABYSSAL", "暮金深渊", "com.momeword.app.LauncherAbyssal", 0xFF10131C, 0xFFE8C67A, 0xFFFFF0B3),
+    LIQUID_FROST("LIQUID_FROST", "液态冰晶", "com.momeword.app.LauncherLiquidFrost", 0xFFEEF5F3, 0xFF145F56, 0xFF1E7E6C),
+    ARCHIVAL_GOLD("ARCHIVAL_GOLD", "赤金典藏", "com.momeword.app.LauncherArchivalGold", 0xFF1C1610, 0xFFE3C182, 0xFFF3D59A),
+    PRISM_AURORA("PRISM_AURORA", "极光棱镜", "com.momeword.app.LauncherPrismAurora", 0xFF5E7CE2, 0xFFFFFFFF, 0xFFFDE68A),
+    EDITORIAL_PAPER("EDITORIAL_PAPER", "素笺纸墨", "com.momeword.app.LauncherEditorialPaper", 0xFFF7F3E7, 0xFF16191A, 0xFF145F56),
+    CELADON_MIST("CELADON_MIST", "晨雾青瓷", "com.momeword.app.LauncherCeladonMist", 0xFFD7EBE7, 0xFF145F56, 0xFF0E4A43);
 
     companion object {
         fun fromKey(key: String): AppIconStyle = entries.firstOrNull { it.key == key } ?: ABYSSAL

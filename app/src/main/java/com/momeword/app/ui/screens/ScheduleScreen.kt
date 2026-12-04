@@ -48,6 +48,7 @@ import com.momeword.app.domain.model.StudyItemType
 import com.momeword.app.domain.model.UserSettingsUi
 import com.momeword.app.ui.components.EditorialTag
 import com.momeword.app.ui.components.LiquidGlassSurface
+import com.momeword.app.ui.components.RetentionCurveCanvas
 import com.momeword.app.ui.components.formatScheduleDateTime
 import com.momeword.app.ui.theme.EditorialSerifFamily
 import com.momeword.app.ui.theme.MomeTheme
@@ -98,51 +99,115 @@ fun ScheduleScreen(
         )
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item {
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "复习日程",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = palette.inkPrimary
-                )
-                LiquidGlassSurface(
-                    cornerRadius = 14.dp,
-                    elevation = 4.dp,
-                    onClick = onOpenTodayPlanner
+    val trackedCards = remember(allCards) { allCards.filter { !it.isNew } }
+    val avgStability = remember(trackedCards) {
+        if (trackedCards.isEmpty()) 2.5 else trackedCards.map { it.stabilityDays.coerceAtLeast(0.4) }.average()
+    }
+    val avgRetention = remember(trackedCards) {
+        if (trackedCards.isEmpty()) 0.86 else trackedCards.map { it.retention }.average()
+    }
+    val latestReviewAt = remember(trackedCards) {
+        trackedCards.mapNotNull { it.lastReviewedAt }.maxOrNull() ?: (now - 8 * 3_600_000L)
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // Editorial ghosted "S" serif watermark matching momeword-ui_002.html
+        Text(
+            text = "S",
+            fontFamily = EditorialSerifFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 200.sp,
+            lineHeight = 180.sp,
+            color = palette.watermark,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 10.dp, end = 8.dp)
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 42.dp)
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center
+                    Text(
+                        text = "复习日程与曲线",
+                        fontFamily = EditorialSerifFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 23.sp,
+                        letterSpacing = (-0.4).sp,
+                        color = palette.inkPrimary
+                    )
+                    LiquidGlassSurface(
+                        cornerRadius = 14.dp,
+                        elevation = 3.dp,
+                        onClick = onOpenTodayPlanner
                     ) {
-                        Text(
-                            text = "今日复盘 ($todayReviewedCount)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.inkPrimary
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "今日复盘 ($todayReviewedCount)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.accent
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "FSRS 连续模型 · 统一管理单词、词组与俗语的留存曲线与自由定时。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkSecondary
+                )
+                Spacer(Modifier.height(14.dp))
+
+                // Continuous Retention Curve Overview Card matching momeword-ui_002.html
+                LiquidGlassSurface(
+                    cornerRadius = 18.dp,
+                    elevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "连续记忆留存曲线 R(t)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = "预警线 ${(settings.retentionThreshold * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.accentWarm,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        RetentionCurveCanvas(
+                            stabilityDays = avgStability,
+                            currentRetention = avgRetention,
+                            threshold = settings.retentionThreshold,
+                            lastReviewedAt = latestReviewAt
                         )
                     }
                 }
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "统一管理单词、词组与俗语的记忆留存曲线、自由定时提醒及「已移出学习计划但保留独立复习」条目。",
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkSecondary
-            )
-            Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(14.dp))
 
             // Status filter strip
             Row(
@@ -217,12 +282,16 @@ fun ScheduleScreen(
                     else -> palette.safeGreen
                 }
 
-                Column(modifier = Modifier.fillMaxWidth()) {
+                LiquidGlassSurface(
+                    cornerRadius = 18.dp,
+                    elevation = 3.dp,
+                    onClick = { onEditSchedule(card) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onEditSchedule(card) }
-                            .padding(vertical = 12.dp),
+                            .padding(horizontal = 15.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -235,7 +304,7 @@ fun ScheduleScreen(
                                     text = card.title,
                                     fontFamily = EditorialSerifFamily,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 19.sp,
+                                    fontSize = 18.sp,
                                     color = palette.inkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -278,8 +347,8 @@ fun ScheduleScreen(
                                         } ?: "自由定时"
                                         EditorialTag(
                                             text = timeTxt,
-                                            containerColor = if (card.pendingPostExpiryChoice) palette.warningAmberSoft else palette.accentSoft,
-                                            contentColor = if (card.pendingPostExpiryChoice) palette.warningAmber else palette.accent
+                                            containerColor = if (card.pendingPostExpiryChoice) palette.warningAmberSoft else palette.accentWarmSoft,
+                                            contentColor = if (card.pendingPostExpiryChoice) palette.warningAmber else palette.accentWarm
                                         )
                                     }
                                     ReviewMode.SYSTEM_CURVE -> {
@@ -317,12 +386,12 @@ fun ScheduleScreen(
                             }
                         }
                     }
-                    HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
                 }
             }
         }
 
         item { Spacer(Modifier.height(104.dp)) }
+        }
     }
 }
 
