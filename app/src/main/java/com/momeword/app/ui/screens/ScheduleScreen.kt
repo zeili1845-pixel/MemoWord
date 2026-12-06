@@ -109,6 +109,8 @@ fun ScheduleScreen(
     val latestReviewAt = remember(trackedCards) {
         trackedCards.mapNotNull { it.lastReviewedAt }.maxOrNull() ?: (now - 8 * 3_600_000L)
     }
+    val memoryProfile = settings.memoryProfile
+    val portrait = remember(memoryProfile) { RetentionEngine.summarizePortrait(memoryProfile) }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Editorial ghosted "S" serif watermark matching momeword-ui_002.html
@@ -168,13 +170,13 @@ fun ScheduleScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "FSRS 连续模型 · 统一管理单词、词组与俗语的留存曲线与自由定时。",
+                    text = "个性化动态记忆曲线 · 实时采纳每次「认识 / 模糊 / 遗忘」修正你的专属衰减模型。",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSecondary
                 )
                 Spacer(Modifier.height(14.dp))
 
-                // Continuous Retention Curve Overview Card matching momeword-ui_002.html
+                // Continuous Personalized Retention Curve Overview Card
                 LiquidGlassSurface(
                     cornerRadius = 18.dp,
                     elevation = 4.dp,
@@ -186,11 +188,21 @@ fun ScheduleScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "连续记忆留存曲线 R(t)",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.inkPrimary
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "个人动态记忆曲线 R(t)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.inkPrimary
+                                )
+                                EditorialTag(
+                                    text = portrait.archetypeLabel,
+                                    containerColor = palette.accentSoft,
+                                    contentColor = palette.accent
+                                )
+                            }
                             Text(
                                 text = "预警线 ${(settings.retentionThreshold * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelSmall,
@@ -198,12 +210,23 @@ fun ScheduleScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = if (memoryProfile.isCalibrated) {
+                                "${portrait.description}（已采集 ${memoryProfile.totalObservations} 次：认识 ${memoryProfile.knownCount} · 模糊 ${memoryProfile.vagueCount} · 遗忘 ${memoryProfile.forgotCount}）"
+                            } else {
+                                portrait.description
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                        Spacer(Modifier.height(10.dp))
                         RetentionCurveCanvas(
                             stabilityDays = avgStability,
                             currentRetention = avgRetention,
                             threshold = settings.retentionThreshold,
-                            lastReviewedAt = latestReviewAt
+                            lastReviewedAt = latestReviewAt,
+                            memoryProfile = memoryProfile
                         )
                     }
                 }
@@ -355,7 +378,8 @@ fun ScheduleScreen(
                                         val nextThreshold = RetentionEngine.estimateThresholdTimeMillis(
                                             card.stabilityDays,
                                             card.lastReviewedAt,
-                                            threshold
+                                            threshold,
+                                            memoryProfile
                                         )
                                         val curveTxt = if (nextThreshold != null) {
                                             "曲线 · ${RetentionEngine.formatDurationUntil(nextThreshold, now)}"

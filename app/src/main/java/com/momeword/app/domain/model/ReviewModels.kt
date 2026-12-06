@@ -325,6 +325,35 @@ data class AiConfigUi(
     val isConfigured: Boolean = false
 )
 
+@Serializable
+data class UserMemoryProfile(
+    val decayExponent: Double = 0.50,
+    val stabilityScale: Double = 1.00,
+    val initialEncodingFactor: Double = 1.00,
+    val lapseRecoveryFactor: Double = 1.00,
+    val totalObservations: Int = 0,
+    val knownCount: Int = 0,
+    val vagueCount: Int = 0,
+    val forgotCount: Int = 0,
+    val ewmaResidual: Double = 0.0,
+    val ewmaBrierError: Double = 0.12,
+    val lastCalibratedAt: Long = 0L
+) {
+    val isCalibrated: Boolean get() = totalObservations > 0
+
+    companion object {
+        val DEFAULT = UserMemoryProfile()
+    }
+}
+
+data class MemoryPortraitSummary(
+    val archetypeLabel: String,
+    val badgeTag: String,
+    val description: String,
+    val retentionIndex: Double,
+    val calibrationConfidence: Double
+)
+
 data class UserSettingsUi(
     val dailyGoal: Int = 20,
     val retentionThreshold: Float = 0.75f,
@@ -341,5 +370,6 @@ data class UserSettingsUi(
     val customIconLabel: String = "MomeWord",
     val customIconVersion: Long = 0L,
     val aiConfig: AiConfigUi = AiConfigUi(),
+    val memoryProfile: UserMemoryProfile = UserMemoryProfile.DEFAULT,
     val onboardingCompleted: Boolean = false
 )

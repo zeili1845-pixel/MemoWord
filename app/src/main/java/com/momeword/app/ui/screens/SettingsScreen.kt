@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.momeword.app.BuildConfig
 import com.momeword.app.domain.model.AccentPreference
 import com.momeword.app.domain.model.AppIconStyle
+import com.momeword.app.domain.model.RetentionEngine
 import com.momeword.app.domain.model.ThemePreference
 import com.momeword.app.domain.model.UserSettingsUi
 import com.momeword.app.notification.ReviewNotificationHelper
@@ -68,6 +69,8 @@ import com.momeword.app.ui.components.EditorialTag
 import com.momeword.app.ui.components.LiquidGlassSurface
 import com.momeword.app.ui.theme.EditorialSerifFamily
 import com.momeword.app.ui.theme.MomeTheme
+import com.momeword.app.ui.theme.TabularMonoFamily
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -89,6 +92,7 @@ fun SettingsScreen(
     onUpdateAutoPronounce: (Boolean) -> Unit,
     onUpdateDnd: (Boolean, Int, Int) -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onResetMemoryProfile: () -> Unit,
     onReplayOnboarding: () -> Unit,
     onExportBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
@@ -577,6 +581,73 @@ fun SettingsScreen(
                     checked = settings.includeIdiomsInReview,
                     onCheckedChange = onUpdateIncludeIdioms
                 )
+                HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
+
+                val profile = settings.memoryProfile
+                val portrait = remember(profile) { RetentionEngine.summarizePortrait(profile) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "动态个人曲线画像",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.inkPrimary
+                                )
+                                EditorialTag(
+                                    text = portrait.archetypeLabel,
+                                    containerColor = palette.accentSoft,
+                                    contentColor = palette.accent
+                                )
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = "α=${String.format(Locale.US, "%.2f", profile.decayExponent)} · κ=${String.format(Locale.US, "%.2f", profile.stabilityScale)}× · γ=${String.format(Locale.US, "%.2f", profile.initialEncodingFactor)} · λ=${String.format(Locale.US, "%.2f", profile.lapseRecoveryFactor)}",
+                                fontFamily = TabularMonoFamily,
+                                fontSize = 11.sp,
+                                color = palette.inkSecondary
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (profile.isCalibrated) {
+                                    "已采纳 ${profile.totalObservations} 次自评（认识 ${profile.knownCount} · 模糊 ${profile.vagueCount} · 遗忘 ${profile.forgotCount}）"
+                                } else {
+                                    "每次单词自评都会在线校准衰减斜率与稳定度倍率"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.inkTertiary
+                            )
+                        }
+                        if (profile.isCalibrated) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(palette.surfaceSubtle)
+                                    .border(0.75.dp, palette.hairlineStrong, RoundedCornerShape(10.dp))
+                                    .clickable(onClick = onResetMemoryProfile)
+                                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "重置基准",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.inkSecondary
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

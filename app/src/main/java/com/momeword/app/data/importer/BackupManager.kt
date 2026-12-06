@@ -14,6 +14,7 @@ import com.momeword.app.data.local.WordEntity
 import com.momeword.app.data.local.WordbookEntity
 import com.momeword.app.domain.model.AccentPreference
 import com.momeword.app.domain.model.ThemePreference
+import com.momeword.app.domain.model.UserMemoryProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -31,7 +32,8 @@ data class BackupSettings(
     val autoPronounce: Boolean = true,
     val dndEnabled: Boolean = true,
     val dndStartHour: Int = 23,
-    val dndEndHour: Int = 7
+    val dndEndHour: Int = 7,
+    val memoryProfile: UserMemoryProfile = UserMemoryProfile.DEFAULT
 )
 
 @Serializable
@@ -165,7 +167,8 @@ class BackupManager(
                     autoPronounce = s.autoPronounce,
                     dndEnabled = s.dndEnabled,
                     dndStartHour = s.dndStartHour,
-                    dndEndHour = s.dndEndHour
+                    dndEndHour = s.dndEndHour,
+                    memoryProfile = s.memoryProfile
                 ),
                 wordbooks = db.wordbookDao().getAll().map {
                     BackupWordbook(it.id, it.name, it.englishTitle, it.description, it.category, it.sourceType, it.isSelected, it.createdAt)
@@ -268,6 +271,7 @@ class BackupManager(
             settingsRepo.updateAccent(AccentPreference.fromKey(payload.settings.accentPreference))
             settingsRepo.updateAutoPronounce(payload.settings.autoPronounce)
             settingsRepo.updateDnd(payload.settings.dndEnabled, payload.settings.dndStartHour, payload.settings.dndEndHour)
+            settingsRepo.updateMemoryProfile(payload.settings.memoryProfile)
 
             "已恢复 ${payload.wordbooks.size} 本词书、${payload.words.size} 个词条与全部学习记忆"
         }

@@ -75,6 +75,7 @@ import com.momeword.app.domain.model.RetentionEngine
 import com.momeword.app.domain.model.ReviewMode
 import com.momeword.app.domain.model.StudyCardItem
 import com.momeword.app.domain.model.StudyItemType
+import com.momeword.app.domain.model.UserMemoryProfile
 import com.momeword.app.ui.motion.BilateralHairlineRule
 import com.momeword.app.ui.motion.FourPointStarVector
 import com.momeword.app.ui.motion.SymmetricalCurtainReveal
@@ -182,13 +183,19 @@ fun RetentionCurveCanvas(
     currentRetention: Double,
     threshold: Float,
     lastReviewedAt: Long?,
+    memoryProfile: UserMemoryProfile = UserMemoryProfile.DEFAULT,
+    showBaselineComparison: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = MomeTheme.palette
     val safeStability = if (stabilityDays <= 0.0) 1.0 else stabilityDays
-    val spanDays = max(3.0, safeStability * 4.5)
-    val points = remember(safeStability, spanDays) {
-        RetentionEngine.sampleCurvePoints(safeStability, spanDays, steps = 40)
+    val effectiveStability = RetentionEngine.effectiveStabilityDays(safeStability, memoryProfile)
+    val spanDays = max(3.0, max(safeStability, effectiveStability) * 4.5)
+    val points = remember(safeStability, spanDays, memoryProfile.decayExponent, memoryProfile.stabilityScale) {
+        RetentionEngine.sampleCurvePoints(safeStability, spanDays, steps = 40, profile = memoryProfile)
+    }
+    val baselinePoints = remember(safeStability, spanDays) {
+        RetentionEngine.sampleBaselineCurvePoints(safeStability, spanDays, steps = 40)
     }
     val elapsedDays = if (lastReviewedAt != null) {
         max(0.0, (System.currentTimeMillis() - lastReviewedAt) / 86_400_000.0)
@@ -213,7 +220,7 @@ fun RetentionCurveCanvas(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "提醒阈值 ${(threshold * 100).roundToInt()}% · 稳定度 ${String.format(Locale.US, "%.1f", safeStability)}d",
+                text = "阈值 ${(threshold * 100).roundToInt()}% · 等效稳定 ${String.format(Locale.US, "%.1f", effectiveStability)}d",
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.inkTertiary
             )
@@ -222,7 +229,7 @@ fun RetentionCurveCanvas(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(84.dp)
+                .height(88.dp)
         ) {
             val leftPad = 6.dp.toPx()
             val rightPad = 6.dp.toPx()
@@ -252,7 +259,26 @@ fun RetentionCurveCanvas(
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
             )
 
-            // Curve stroke & area wash
+            // Generic static baseline ghost curve when user profile has calibrated away from baseline
+            if (showBaselineComparison && memoryProfile.isCalibrated) {
+                val basePath = Path()
+                baselinePoints.forEachIndexed { idx, (xn, yn) ->
+                    val px = leftPad + xn * plotW
+                    val py = topPad + plotH * (1f - yn)
+                    if (idx == 0) basePath.moveTo(px, py) else basePath.lineTo(px, py)
+                }
+                drawPath(
+                    path = basePath,
+                    color = palette.inkTertiary.copy(alpha = 0.45f),
+                    style = Stroke(
+                        width = 1.25.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                    )
+                )
+            }
+
+            // Personalized curve stroke & area wash
             val curvePath = Path()
             val fillPath = Path()
             points.forEachIndexed { idx, (xn, yn) ->
@@ -281,7 +307,7 @@ fun RetentionCurveCanvas(
             drawPath(
                 path = curvePath,
                 color = palette.accent,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
             )
 
             // Current point marker
@@ -289,6 +315,26 @@ fun RetentionCurveCanvas(
             val curY = topPad + plotH * (1f - currentRetention.toFloat().coerceIn(0f, 1f))
             drawCircle(color = retentionColor.copy(alpha = 0.25f), radius = 8.dp.toPx(), center = Offset(curX, curY))
             drawCircle(color = retentionColor, radius = 3.5.dp.toPx(), center = Offset(curX, curY))
+        }
+        if (showBaselineComparison && memoryProfile.isCalibrated) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "实线 个人校准曲线 · 虚线 通用基准",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.inkTertiary
+                )
+                Text(
+                    text = "α=${String.format(Locale.US, "%.2f", memoryProfile.decayExponent)} · κ=${String.format(Locale.US, "%.2f", memoryProfile.stabilityScale)}×",
+                    fontFamily = TabularMonoFamily,
+                    fontSize = 11.sp,
+                    color = palette.accent
+                )
+            }
         }
     }
 }
@@ -343,6 +389,7 @@ fun ScheduleEditorSheet(
     currentRetention: Double,
     lastReviewedAt: Long?,
     threshold: Float,
+    memoryProfile: UserMemoryProfile = UserMemoryProfile.DEFAULT,
     onDismiss: () -> Unit,
     onConfirm: (inPlan: Boolean, mode: ReviewMode, customAt: Long?, customLabel: String?) -> Unit
 ) {
@@ -418,7 +465,8 @@ fun ScheduleEditorSheet(
                     stabilityDays = stabilityDays,
                     currentRetention = currentRetention,
                     threshold = threshold,
-                    lastReviewedAt = lastReviewedAt
+                    lastReviewedAt = lastReviewedAt,
+                    memoryProfile = memoryProfile
                 )
                 Spacer(Modifier.height(16.dp))
             }
@@ -503,7 +551,7 @@ fun ScheduleEditorSheet(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = when (reviewMode) {
-                    ReviewMode.SYSTEM_CURVE -> "遵循改良遗忘曲线，当记忆留存率低于 ${(threshold * 100).roundToInt()}% 时自动提醒复习。"
+                    ReviewMode.SYSTEM_CURVE -> "遵循你的动态个人遗忘曲线（随每次认识/模糊/遗忘实时修正），留存低于 ${(threshold * 100).roundToInt()}% 时自动提醒。"
                     ReviewMode.CUSTOM_SCHEDULE -> "按你设定的时间发送定向推送；时间到达并完成复习后，将再次弹窗请你决定下一轮计划。"
                     ReviewMode.NONE -> "不触发任何复习推送（随时可在日程或词库中重新开启）。"
                 },

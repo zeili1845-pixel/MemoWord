@@ -35,6 +35,7 @@ import com.momeword.app.domain.model.StudyCardItem
 import com.momeword.app.domain.model.StudyItemType
 import com.momeword.app.domain.model.StudySessionMode
 import com.momeword.app.domain.model.TodayReviewedItemUi
+import com.momeword.app.domain.model.UserMemoryProfile
 import com.momeword.app.domain.model.UserSettingsUi
 import com.momeword.app.domain.model.WordFormItem
 import com.momeword.app.domain.model.WordSenseItem
@@ -199,9 +200,10 @@ class MomeWordRepository(
             db.wordDao().observeAll(),
             db.phraseDao().observeAll(),
             db.idiomDao().observeAll(),
-            db.memoryStateDao().observeAll()
-        ) { words, phrases, idioms, states ->
-            buildAllCardsSnapshot(words, phrases, idioms, states)
+            db.memoryStateDao().observeAll(),
+            settingsRepo.memoryProfileFlow
+        ) { words, phrases, idioms, states, profile ->
+            buildAllCardsSnapshot(words, phrases, idioms, states, profile)
         }.flowOn(Dispatchers.Default)
     }
 
@@ -238,11 +240,12 @@ class MomeWordRepository(
     }
 
     suspend fun loadCardById(itemType: StudyItemType, itemId: Long): StudyCardItem? = withContext(Dispatchers.IO) {
+        val profile = settingsRepo.getCurrentSettings().memoryProfile
         val words = db.wordDao().getAll()
         val phrases = db.phraseDao().getAll()
         val idioms = db.idiomDao().getAll()
         val states = db.memoryStateDao().getAll()
-        buildAllCardsSnapshot(words, phrases, idioms, states)
+        buildAllCardsSnapshot(words, phrases, idioms, states, profile)
             .firstOrNull { it.itemType == itemType && it.itemId == itemId }
     }
 
@@ -257,7 +260,7 @@ class MomeWordRepository(
         val idioms = db.idiomDao().getAll()
         val states = db.memoryStateDao().getAll()
         val activeBookId = db.wordbookDao().getSelected()?.id ?: db.wordbookDao().getAll().firstOrNull()?.id
-        val allCards = buildAllCardsSnapshot(words, phrases, idioms, states)
+        val allCards = buildAllCardsSnapshot(words, phrases, idioms, states, settings.memoryProfile)
         val now = System.currentTimeMillis()
         val threshold = settings.retentionThreshold.toDouble()
 
@@ -343,6 +346,7 @@ class MomeWordRepository(
         mode: StudySessionMode
     ): Boolean = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
+        val currentProfile = settingsRepo.getCurrentSettings().memoryProfile
         val existing = db.memoryStateDao().get(card.itemType.key, card.itemId) ?: MemoryStateEntity(
             itemType = card.itemType.key,
             itemId = card.itemId
@@ -350,7 +354,7 @@ class MomeWordRepository(
         val retentionBefore = if (existing.lastReviewedAt == null) {
             0.0
         } else {
-            RetentionEngine.calculateRetention(existing.stabilityDays, existing.lastReviewedAt, now)
+            RetentionEngine.calculateRetention(existing.stabilityDays, existing.lastReviewedAt, now, currentProfile)
         }
 
         val wasExpiredCustom = existing.reviewMode == ReviewMode.CUSTOM_SCHEDULE.key &&
@@ -363,7 +367,8 @@ class MomeWordRepository(
             currentLapses = existing.lapseCount,
             lastReviewedAt = existing.lastReviewedAt,
             rating = rating,
-            nowMillis = now
+            nowMillis = now,
+            profile = currentProfile
         )
 
         db.withTransaction {
@@ -390,6 +395,7 @@ class MomeWordRepository(
                 )
             )
         }
+        settingsRepo.updateMemoryProfile(updatedCurve.updatedProfile)
         wasExpiredCustom
     }
 
@@ -588,8 +594,15 @@ class MomeWordRepository(
         forceRegenerate: Boolean = false
     ): Result<String> = withContext(Dispatchers.IO) {
         val entity = db.idiomDao().getById(idiomId)
-        if (!forceRegenerate && !entity?.originCached.isNullOrBlank()) {
-            return@withContext Result.success(entity!!.originCached!!)
+        val rawCached = entity?.originCached
+        if (!forceRegenerate && !rawCached.isNullOrBlank()) {
+            val sanitizedCached = AiAssistantClient.sanitizeIdiomOrigin(rawCached)
+            if (sanitizedCached.isNotBlank()) {
+                if (sanitizedCached != rawCached) {
+                    db.idiomDao().updateOriginCache(idiomId, sanitizedCached, System.currentTimeMillis())
+                }
+                return@withContext Result.success(sanitizedCached)
+            }
         }
         val config = settingsRepo.getCurrentSettings().aiConfig
         if (!config.isConfigured) {
@@ -969,11 +982,13 @@ class MomeWordRepository(
         val todayLogs = db.studyLogDao().getByDate(todayDateKey())
         val now = System.currentTimeMillis()
 
+        val profile = settings.memoryProfile
+        val portrait = RetentionEngine.summarizePortrait(profile)
         val wordMap = words.associateBy { it.id }
         val learnedWords = words.mapNotNull { w ->
             val st = states["${StudyItemType.WORD.key}:${w.id}"]
             if (st != null && st.reviewCount > 0) {
-                val r = RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now)
+                val r = RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now, profile)
                 Triple(w, st, r)
             } else null
         }
@@ -1011,6 +1026,7 @@ class MomeWordRepository(
         buildString {
             append("- 当前词书：${activeBook?.name ?: "尚未选择"}（总词数 ${words.count { it.wordbookId == activeBook?.id }}）\n")
             append("- 学习计划：每日目标 ${settings.dailyGoal} 词，今日已完成 ${todayWords.size} 词，提醒留存阈值 ${(settings.retentionThreshold * 100).roundToInt()}%\n")
+            append("- 个人动态记忆曲线画像：${portrait.archetypeLabel}（衰减指数 α=${String.format(Locale.US, "%.2f", profile.decayExponent)}，记忆倍率 κ=${String.format(Locale.US, "%.2f", profile.stabilityScale)}×，累计采集 ${profile.totalObservations} 次反馈：认识 ${profile.knownCount} / 模糊 ${profile.vagueCount} / 遗忘 ${profile.forgotCount}）\n")
             append("- 词组/俗语复习：词组=${if (settings.includePhrasesInReview) "开" else "关"}，俗语=${if (settings.includeIdiomsInReview) "开" else "关"}\n")
             append("- 累计已学词条：${learnedWords.size} 词\n")
             if (todayWords.isNotEmpty()) append("- 今日已学单词：${todayWords.joinToString("、")}\n")
@@ -1074,7 +1090,8 @@ class MomeWordRepository(
         words: List<WordEntity>,
         phrases: List<PhraseEntity>,
         idioms: List<IdiomEntity>,
-        states: List<MemoryStateEntity>
+        states: List<MemoryStateEntity>,
+        profile: UserMemoryProfile = UserMemoryProfile.DEFAULT
     ): List<StudyCardItem> {
         val now = System.currentTimeMillis()
         val stateMap = states.associateBy { "${it.itemType}:${it.itemId}" }
@@ -1086,10 +1103,10 @@ class MomeWordRepository(
 
         for (w in words) {
             val st = stateMap["${StudyItemType.WORD.key}:${w.id}"]
-            val retention = if (st?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now)
+            val retention = if (st?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now, profile)
             val wordPhrases = phrasesByWord[w.id].orEmpty().map { p ->
                 val pst = stateMap["${StudyItemType.PHRASE.key}:${p.id}"]
-                val pRet = if (pst?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(pst.stabilityDays, pst.lastReviewedAt, now)
+                val pRet = if (pst?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(pst.stabilityDays, pst.lastReviewedAt, now, profile)
                 PhraseItemUi(
                     id = p.id,
                     wordId = p.wordId,
@@ -1105,7 +1122,7 @@ class MomeWordRepository(
             }
             val wordIdioms = idiomsByWord[w.id].orEmpty().map { idm ->
                 val ist = stateMap["${StudyItemType.IDIOM.key}:${idm.id}"]
-                val iRet = if (ist?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(ist.stabilityDays, ist.lastReviewedAt, now)
+                val iRet = if (ist?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(ist.stabilityDays, ist.lastReviewedAt, now, profile)
                 IdiomItemUi(
                     id = idm.id,
                     wordId = idm.wordId,
@@ -1159,7 +1176,7 @@ class MomeWordRepository(
         for (p in phrases) {
             val parent = wordMap[p.wordId] ?: continue
             val st = stateMap["${StudyItemType.PHRASE.key}:${p.id}"]
-            val retention = if (st?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now)
+            val retention = if (st?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now, profile)
             val examples = parseSentences(p.examplesJson)
             cards += StudyCardItem(
                 itemType = StudyItemType.PHRASE,
@@ -1187,7 +1204,7 @@ class MomeWordRepository(
         for (idm in idioms) {
             val parent = wordMap[idm.wordId] ?: continue
             val st = stateMap["${StudyItemType.IDIOM.key}:${idm.id}"]
-            val retention = if (st?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now)
+            val retention = if (st?.lastReviewedAt == null) 1.0 else RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now, profile)
             val examples = parseSentences(idm.examplesJson)
             cards += StudyCardItem(
                 itemType = StudyItemType.IDIOM,

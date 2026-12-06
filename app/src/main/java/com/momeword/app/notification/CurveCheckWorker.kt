@@ -40,7 +40,12 @@ class CurveCheckWorker(
             if (type == StudyItemType.IDIOM && !settings.includeIdiomsInReview) continue
 
             if (st.reviewMode == ReviewMode.SYSTEM_CURVE.key && st.lastReviewedAt != null) {
-                val r = RetentionEngine.calculateRetention(st.stabilityDays, st.lastReviewedAt, now)
+                val r = RetentionEngine.calculateRetention(
+                    st.stabilityDays,
+                    st.lastReviewedAt,
+                    now,
+                    settings.memoryProfile
+                )
                 if (r < threshold) {
                     dueCount++
                     if (dueTitles.size < 4) {

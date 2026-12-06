@@ -4,6 +4,7 @@ import com.momeword.app.data.ai.AiAssistantClient
 import com.momeword.app.data.online.DictionaryLookupService
 import com.momeword.app.domain.model.RecallRating
 import com.momeword.app.domain.model.RetentionEngine
+import com.momeword.app.domain.model.UserMemoryProfile
 import com.momeword.app.ui.components.MarkdownBlock
 import com.momeword.app.ui.components.MarkdownInlineNode
 import com.momeword.app.ui.components.flattenInlineNodes
@@ -58,6 +59,142 @@ class RetentionEngineTest {
         assertTrue(lapsed.newStabilityDays < secondKnown.newStabilityDays)
         assertEquals(1, lapsed.newLapseCount)
         assertEquals(0, lapsed.newStreak)
+    }
+
+    @Test
+    fun personalizedCurvePreservesNinetyPercentAnchorAndExactInverse() {
+        val now = 1_700_000_000_000L
+        val profiles = listOf(
+            UserMemoryProfile(decayExponent = 0.28, stabilityScale = 1.45),
+            UserMemoryProfile(decayExponent = 0.50, stabilityScale = 1.00),
+            UserMemoryProfile(decayExponent = 0.78, stabilityScale = 0.68)
+        )
+        val stability = 4.0
+        for (profile in profiles) {
+            val effS = RetentionEngine.effectiveStabilityDays(stability, profile)
+            val atEffS = now + (effS * 86_400_000.0).toLong()
+            val rAtEffS = RetentionEngine.calculateRetention(stability, now, atEffS, profile)
+            assertEquals(0.90, rAtEffS, 1e-3)
+
+            for (th in listOf(0.65, 0.75, 0.85)) {
+                val targetMs = RetentionEngine.estimateThresholdTimeMillis(stability, now, th, profile)
+                assertNotNull(targetMs)
+                val evaluated = RetentionEngine.calculateRetention(stability, now, targetMs!!, profile)
+                assertEquals(th, evaluated, 1e-3)
+            }
+        }
+    }
+
+    @Test
+    fun repeatedKnownVagueForgotCalibrateUserMemoryProfileDistinctly() {
+        val dayMs = 86_400_000L
+        val now = 1_700_000_000_000L
+        val twoDaysAgo = now - 2L * dayMs
+
+        // Learner A: consistently knows words well past stability -> slower decay & higher stabilityScale
+        var knownProfile = UserMemoryProfile.DEFAULT
+        repeat(15) {
+            knownProfile = RetentionEngine.calibrateProfile(
+                currentProfile = knownProfile,
+                currentStabilityDays = 1.5,
+                currentDifficulty = 5.0,
+                currentLapses = 0,
+                lastReviewedAt = twoDaysAgo,
+                rating = RecallRating.KNOWN,
+                nowMillis = now
+            )
+        }
+        assertTrue(knownProfile.stabilityScale > 1.15)
+        assertTrue(knownProfile.decayExponent < RetentionEngine.DEFAULT_DECAY_EXPONENT)
+        assertEquals(15, knownProfile.totalObservations)
+        assertEquals(15, knownProfile.knownCount)
+        assertEquals("长效稳固型", RetentionEngine.summarizePortrait(knownProfile).archetypeLabel)
+
+        // Learner B: frequently forgets when predicted retention is still high -> faster decay & shorter interval
+        var forgotProfile = UserMemoryProfile.DEFAULT
+        repeat(15) {
+            forgotProfile = RetentionEngine.calibrateProfile(
+                currentProfile = forgotProfile,
+                currentStabilityDays = 3.0,
+                currentDifficulty = 5.0,
+                currentLapses = 1,
+                lastReviewedAt = now - dayMs,
+                rating = RecallRating.FORGOT,
+                nowMillis = now
+            )
+        }
+        assertTrue(forgotProfile.stabilityScale < 0.80)
+        assertTrue(forgotProfile.decayExponent > RetentionEngine.DEFAULT_DECAY_EXPONENT)
+        assertTrue(forgotProfile.lapseRecoveryFactor < 0.85)
+        assertEquals(15, forgotProfile.forgotCount)
+        assertEquals("高频强化型", RetentionEngine.summarizePortrait(forgotProfile).archetypeLabel)
+
+        // Threshold time for Learner A must be strictly longer than baseline, and Learner B strictly shorter
+        val baseNext = RetentionEngine.estimateThresholdTimeMillis(2.0, now, 0.75, UserMemoryProfile.DEFAULT)!!
+        val knownNext = RetentionEngine.estimateThresholdTimeMillis(2.0, now, 0.75, knownProfile)!!
+        val forgotNext = RetentionEngine.estimateThresholdTimeMillis(2.0, now, 0.75, forgotProfile)!!
+        assertTrue(knownNext > baseNext)
+        assertTrue(forgotNext < baseNext)
+
+        // Learner C: consistently VAGUE when curve predicted high (~0.88) -> negative residual tightens curve
+        var vagueProfile = UserMemoryProfile.DEFAULT
+        repeat(12) {
+            vagueProfile = RetentionEngine.calibrateProfile(
+                currentProfile = vagueProfile,
+                currentStabilityDays = 3.0,
+                currentDifficulty = 5.0,
+                currentLapses = 0,
+                lastReviewedAt = now - dayMs,
+                rating = RecallRating.VAGUE,
+                nowMillis = now
+            )
+        }
+        assertTrue(vagueProfile.stabilityScale < 1.0)
+        assertTrue(vagueProfile.lapseRecoveryFactor < 1.0)
+        assertEquals(12, vagueProfile.vagueCount)
+
+        // Learner D: empirical recall matches 75% predicted threshold (3 KNOWN + 1 FORGOT repeated)
+        // -> stays well-centered near baseline without drift!
+        var balancedProfile = UserMemoryProfile.DEFAULT
+        val thTime = RetentionEngine.estimateThresholdTimeMillis(2.0, 0L, 0.75, UserMemoryProfile.DEFAULT)!!
+        val balancedLastAt = now - thTime
+        repeat(8) {
+            listOf(RecallRating.KNOWN, RecallRating.KNOWN, RecallRating.KNOWN, RecallRating.FORGOT).forEach { r ->
+                balancedProfile = RetentionEngine.calibrateProfile(
+                    currentProfile = balancedProfile,
+                    currentStabilityDays = 2.0,
+                    currentDifficulty = 5.0,
+                    currentLapses = 0,
+                    lastReviewedAt = balancedLastAt,
+                    rating = r,
+                    nowMillis = now
+                )
+            }
+        }
+        assertTrue("Expected near-baseline kappa, got ${balancedProfile.stabilityScale}", balancedProfile.stabilityScale in 0.85..1.18)
+        assertTrue("Expected near-baseline alpha, got ${balancedProfile.decayExponent}", balancedProfile.decayExponent in 0.38..0.62)
+    }
+
+    @Test
+    fun extremeObservationsStayStrictlyBoundedWithoutNaN() {
+        val now = 1_700_000_000_000L
+        var high = UserMemoryProfile.DEFAULT
+        var low = UserMemoryProfile.DEFAULT
+        repeat(200) { idx ->
+            val lastAt = if (idx % 3 == 0) null else now - 4L * 86_400_000L
+            high = RetentionEngine.calibrateProfile(high, if (lastAt == null) 0.0 else 1.5, 5.0, 0, lastAt, RecallRating.KNOWN, now)
+            low = RetentionEngine.calibrateProfile(low, if (lastAt == null) 0.0 else 4.0, 6.0, 2, lastAt, RecallRating.FORGOT, now)
+        }
+        listOf(high, low).forEach { p ->
+            assertFalse(p.decayExponent.isNaN())
+            assertFalse(p.stabilityScale.isNaN())
+            assertFalse(p.initialEncodingFactor.isNaN())
+            assertFalse(p.lapseRecoveryFactor.isNaN())
+            assertTrue(p.decayExponent in RetentionEngine.MIN_DECAY_EXPONENT..RetentionEngine.MAX_DECAY_EXPONENT)
+            assertTrue(p.stabilityScale in RetentionEngine.MIN_STABILITY_SCALE..RetentionEngine.MAX_STABILITY_SCALE)
+            assertTrue(p.initialEncodingFactor in RetentionEngine.MIN_INITIAL_ENCODING..RetentionEngine.MAX_INITIAL_ENCODING)
+            assertTrue(p.lapseRecoveryFactor in RetentionEngine.MIN_LAPSE_RECOVERY..RetentionEngine.MAX_LAPSE_RECOVERY)
+        }
     }
 
     @Test
@@ -196,5 +333,41 @@ class RetentionEngineTest {
         // Verify math `*` and snake_case `_` stay intact
         val literalPlain = flattenInlineNodes(parseInlineMarkdown("2 * 3 = 6 and my_word_key"))
         assertEquals("2 * 3 = 6 and my_word_key", literalPlain)
+    }
+
+    @Test
+    fun idiomOriginSanitizerStripsAllThinkingTraces() {
+        val pairedThink = """
+            <think>
+            用户问 break the ice 的起源，我先分析一下航海破冰船的历史……
+            </think>
+            【历史起源】该习语最早见于 16 世纪末的英语文献。
+            【字面意象】凿开河道坚冰让船通行。
+        """.trimIndent()
+        val cleanPaired = AiAssistantClient.sanitizeIdiomOrigin(pairedThink)
+        assertTrue(cleanPaired.startsWith("【历史起源】"))
+        assertFalse(cleanPaired.contains("先分析一下"))
+
+        // Orphan closing tag (SiliconFlow / vLLM / Qwen3 style without opening <think>)
+        val orphanClose = "好的，先梳理一下词源和典故……</think>\n\n【历史起源】源自古罗马时期。"
+        assertEquals("【历史起源】源自古罗马时期。", AiAssistantClient.sanitizeIdiomOrigin(orphanClose))
+
+        // <thought> block + English Thinking Process preamble before 【历史起源】
+        val thoughtPreamble = """
+            <thought>Let me check the etymology carefully.</thought>
+            Thinking Process:
+            1. Identify the idiom.
+            2. Draft 4 concise sections.
+
+            【历史起源】出自 19 世纪水手俚语。
+            【字面意象】……
+        """.trimIndent()
+        val cleanPreamble = AiAssistantClient.sanitizeIdiomOrigin(thoughtPreamble)
+        assertTrue(cleanPreamble.startsWith("【历史起源】"))
+        assertFalse(cleanPreamble.contains("Thinking Process"))
+
+        // Unclosed <think> or pure reasoning trace must return blank so caller retries instead of leaking
+        assertEquals("", AiAssistantClient.sanitizeIdiomOrigin("<think>模型思考到一半被截断了"))
+        assertEquals("", AiAssistantClient.sanitizeIdiomOrigin("Thinking Process:\n1. Analyze idiom without writing body."))
     }
 }

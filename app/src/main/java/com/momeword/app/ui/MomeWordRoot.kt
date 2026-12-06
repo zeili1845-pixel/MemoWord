@@ -353,6 +353,7 @@ fun MomeWordRoot(
                                 onSnoozeExpiredItem = viewModel::snoozeCustomItem,
                                 onOpenTodayPlanner = { showTodayPlannerScreen = true },
                                 onOpenWordbooks = { showWordbooksOverlay = true },
+                                onOpenSchedule = { currentTab = PrimaryTab.SCHEDULE },
                                 onOpenAiSettings = { showAiConfigScreen = true }
                             )
 
@@ -397,6 +398,7 @@ fun MomeWordRoot(
                                 onUpdateAutoPronounce = viewModel::updateAutoPronounce,
                                 onUpdateDnd = viewModel::updateDnd,
                                 onRequestNotificationPermission = onRequestNotificationPermission,
+                                onResetMemoryProfile = viewModel::resetMemoryProfile,
                                 onReplayOnboarding = { replayOnboarding = true },
                                 onExportBackup = onLaunchExportBackup,
                                 onRestoreBackup = onLaunchRestoreBackup
@@ -608,6 +610,7 @@ fun MomeWordRoot(
             currentRetention = editCard.retention,
             lastReviewedAt = editCard.lastReviewedAt,
             threshold = settings.retentionThreshold,
+            memoryProfile = settings.memoryProfile,
             onDismiss = { globalScheduleEditCard = null },
             onConfirm = { inPlan, mode, customAt, customLabel ->
                 viewModel.updateItemSchedule(editCard.itemType, editCard.itemId, inPlan, mode, customAt, customLabel)
@@ -630,6 +633,7 @@ fun MomeWordRoot(
             currentRetention = plannerItem.retention,
             lastReviewedAt = System.currentTimeMillis(),
             threshold = settings.retentionThreshold,
+            memoryProfile = settings.memoryProfile,
             onDismiss = { plannerScheduleEditItem = null },
             onConfirm = { inPlan, mode, customAt, customLabel ->
                 viewModel.updateItemSchedule(plannerItem.itemType, plannerItem.itemId, inPlan, mode, customAt, customLabel)

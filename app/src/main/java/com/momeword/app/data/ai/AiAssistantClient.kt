@@ -187,6 +187,7 @@ class AiAssistantClient {
     ): Result<String> = withContext(Dispatchers.IO) {
         val systemPrompt = """
             你是博学的英语文化史与习语词源学者。请用清晰优美、结构分明的中文讲述该英语俗语/习语的起源故事。
+            请直接以【历史起源】开头输出最终正文，禁止输出任何思考过程、草稿分析或开场白。
             请按以下四个清晰段落输出（纯文本分段，不要使用多余星号或表情符号）：
             【历史起源】说明最早出现的时代、文献或社会典故（若起源存在多种学术假说，如实说明主流考据）。
             【字面意象】拆解字面画面如何自然引申出今日比喻义。
@@ -195,22 +196,27 @@ class AiAssistantClient {
             字数控制在 220–360 字，耐读有质感。
         """.trimIndent()
 
-        val userPrompt = "俗语：$idiom\n释义：$meaningZh\n关联词：$parentWord\n请讲述它的起源故事。"
+        val userPrompt = "俗语：$idiom\n释义：$meaningZh\n关联词：$parentWord\n请直接输出以【历史起源】开头的正文，不要展示思考过程。"
 
         var lastError: Throwable? = null
         for (attempt in 1..2) {
             val res = runCatching {
+                val tokens = when {
+                    attempt >= 2 -> 6144
+                    isReasoningModel(config.modelName) -> 4096
+                    else -> 2048
+                }
                 val raw = callChatCompletion(
                     baseUrl = config.baseUrl,
                     modelName = config.modelName,
                     apiKey = config.apiKey,
                     systemPrompt = systemPrompt,
                     userPrompt = userPrompt,
-                    maxTokens = if (isReasoningModel(config.modelName)) 3072 else 1200,
+                    maxTokens = tokens,
                     expectJsonObject = false
                 )
-                val clean = stripThinkTags(raw).trim()
-                if (clean.isBlank()) throw IOException("模型返回空白内容")
+                val clean = sanitizeIdiomOrigin(raw)
+                if (clean.isBlank()) throw IOException("模型仅返回思考过程，未输出起源正文")
                 clean
             }
             if (res.isSuccess) return@withContext res
@@ -470,7 +476,7 @@ class AiAssistantClient {
                 }
                 val parsed = json.parseToJsonElement(responseBody).jsonObject
                 val msgObj = parsed["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
-                val content = msgObj?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
+                val content = extractMessageContent(msgObj)
                 val clean = stripThinkTags(content).trim()
                 if (clean.isBlank()) throw IOException("AI 未返回有效回复")
                 clean
@@ -529,10 +535,6 @@ class AiAssistantClient {
         }.getOrNull()
     }
 
-    private fun stripThinkTags(raw: String): String {
-        return raw.replace(Regex("<think>[\\s\\S]*?</think>", RegexOption.IGNORE_CASE), "").trim()
-    }
-
     private fun extractJsonObject(raw: String): String {
         val trimmed = raw.trim()
         val fenceRegex = Regex("```(?:json)?\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
@@ -549,9 +551,17 @@ class AiAssistantClient {
         val lower = modelName.lowercase()
         return lower.contains("reasoner") ||
             lower.contains("deepseek-r1") ||
+            Regex("(^|[-/_])r1($|[-/_])").containsMatchIn(lower) ||
             lower.startsWith("o1") ||
             lower.startsWith("o3") ||
-            lower.contains("qwq")
+            lower.startsWith("o4") ||
+            lower.contains("qwq") ||
+            lower.contains("thinking") ||
+            lower.contains("gemini-2.5") ||
+            lower.contains("gemini-3") ||
+            lower.contains("qwen3") ||
+            lower.contains("glm-z1") ||
+            lower.contains("gpt-5")
     }
 
     private fun normalizeEndpoint(baseUrl: String): String {
@@ -666,11 +676,102 @@ class AiAssistantClient {
                 ?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("message")
                 ?.jsonObject
-            val content = messageObj?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
+            val content = extractMessageContent(messageObj)
             if (content.isNotBlank()) return true to content
-            val reasoningFallback = messageObj?.get("reasoning_content")?.jsonPrimitive?.contentOrNull.orEmpty()
-            if (reasoningFallback.isNotBlank()) return true to reasoningFallback
+            val hasReasoningOnly = !messageObj?.get("reasoning_content")?.jsonPrimitive?.contentOrNull.isNullOrBlank() ||
+                !messageObj?.get("reasoning")?.jsonPrimitive?.contentOrNull.isNullOrBlank()
+            if (hasReasoningOnly) {
+                return false to "模型思考内容超出长度上限，未生成正文（已过滤思考过程）"
+            }
             return false to "模型未返回有效文本内容"
+        }
+    }
+
+    private fun extractMessageContent(messageObj: JsonObject?): String {
+        val contentEl = messageObj?.get("content") ?: return ""
+        return when (contentEl) {
+            is JsonPrimitive -> contentEl.contentOrNull.orEmpty()
+            is JsonArray -> contentEl.mapNotNull { part ->
+                when (part) {
+                    is JsonPrimitive -> part.contentOrNull
+                    is JsonObject -> {
+                        val type = part["type"]?.jsonPrimitive?.contentOrNull?.lowercase().orEmpty()
+                        val isThoughtFlag = part["thought"]?.jsonPrimitive?.contentOrNull?.equals("true", ignoreCase = true) == true
+                        if (isThoughtFlag || type.contains("think") || type.contains("thought") || type.contains("reason")) {
+                            null
+                        } else {
+                            (part["text"] ?: part["content"])?.jsonPrimitive?.contentOrNull
+                        }
+                    }
+                    else -> null
+                }
+            }.joinToString("\n").trim()
+            else -> ""
+        }
+    }
+
+    companion object {
+        private val PAIRED_THINK_REGEX = Regex(
+            "<(?:think|thinking|thought|reasoning|reflection)>([\\s\\S]*?)</(?:think|thinking|thought|reasoning|reflection)>|<\\|thought\\|>[\\s\\S]*?<\\|/thought\\|>",
+            RegexOption.IGNORE_CASE
+        )
+        private val CLOSING_THINK_REGEX = Regex(
+            "</(?:think|thinking|thought|reasoning|reflection)>|<\\|/thought\\|>",
+            RegexOption.IGNORE_CASE
+        )
+        private val UNCLOSED_THINK_REGEX = Regex(
+            "(?:<(?:think|thinking|thought|reasoning|reflection)>|<\\|thought\\|>)[\\s\\S]*$",
+            RegexOption.IGNORE_CASE
+        )
+        private val PURE_THINKING_HEADER_REGEX = Regex(
+            "^\\s*(?:Thinking Process|Thought|Reasoning|Chain of Thought|思考过程|推理过程|分析过程)\\s*[:：]",
+            RegexOption.IGNORE_CASE
+        )
+
+        /**
+         * Strips paired, orphan-closing, and unclosed AI reasoning tags across DeepSeek-R1,
+         * Qwen3/QwQ, Gemini Thinking, Claude Thinking, and OpenAI-compatible gateways.
+         */
+        fun stripThinkTags(raw: String): String {
+            var text = raw.replace(PAIRED_THINK_REGEX, "")
+            // Handle providers that omit the opening <think> tag and only emit </think> before the answer
+            val lastClose = CLOSING_THINK_REGEX.findAll(text).lastOrNull()
+            if (lastClose != null) {
+                text = text.substring(lastClose.range.last + 1)
+            }
+            // Drop any unclosed trailing reasoning block so truncated scratchpads never leak
+            text = text.replace(UNCLOSED_THINK_REGEX, "")
+            return text.trim()
+        }
+
+        /**
+         * Sanitizes an idiom origin story so leaked reasoning traces, draft preambles,
+         * or cached thinking scratchpads never appear in the archival origin sheet.
+         */
+        fun sanitizeIdiomOrigin(raw: String): String {
+            var text = stripThinkTags(raw)
+            if (text.isBlank()) return ""
+
+            // Our structured prompt starts with 【历史起源】; drop any preamble/thinking text before it
+            val originAnchor = Regex("(?:[#*\\s]*)【历史起源】").find(text)
+            if (originAnchor != null) {
+                val anchorIdx = text.indexOf("【历史起源】", startIndex = originAnchor.range.first)
+                if (anchorIdx > 0) {
+                    text = text.substring(anchorIdx)
+                }
+            } else if (PURE_THINKING_HEADER_REGEX.containsMatchIn(text)) {
+                // Model emitted an untagged Thinking Process block without reaching 【历史起源】
+                val secondAnchor = Regex("(?:历史起源|起源故事)\\s*[：:]").find(text)
+                if (secondAnchor != null) {
+                    text = text.substring(secondAnchor.range.first)
+                } else {
+                    return ""
+                }
+            }
+
+            return text
+                .replace(Regex("\\n{3,}"), "\n\n")
+                .trim()
         }
     }
 }

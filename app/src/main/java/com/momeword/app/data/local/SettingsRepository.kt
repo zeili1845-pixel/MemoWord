@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -14,12 +15,16 @@ import com.momeword.app.domain.model.AccentPreference
 import com.momeword.app.domain.model.AiConfigUi
 import com.momeword.app.domain.model.AiProviderPreset
 import com.momeword.app.domain.model.AppIconStyle
+import com.momeword.app.domain.model.RetentionEngine
 import com.momeword.app.domain.model.ThemePreference
+import com.momeword.app.domain.model.UserMemoryProfile
 import com.momeword.app.domain.model.UserSettingsUi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "momeword_settings")
 
@@ -55,9 +60,32 @@ class SettingsRepository(context: Context) {
                 apiKey = apiKey,
                 isConfigured = apiKey.isNotBlank() && baseUrl.isNotBlank() && modelName.isNotBlank()
             ),
+            memoryProfile = parseMemoryProfile(prefs),
             onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false
         )
     }
+
+    val memoryProfileFlow: Flow<UserMemoryProfile> = dataStore.data
+        .map(::parseMemoryProfile)
+        .distinctUntilChanged()
+
+    private fun parseMemoryProfile(prefs: Preferences): UserMemoryProfile = UserMemoryProfile(
+        decayExponent = (prefs[KEY_PROFILE_DECAY_EXPONENT] ?: RetentionEngine.DEFAULT_DECAY_EXPONENT)
+            .coerceIn(RetentionEngine.MIN_DECAY_EXPONENT, RetentionEngine.MAX_DECAY_EXPONENT),
+        stabilityScale = (prefs[KEY_PROFILE_STABILITY_SCALE] ?: 1.0)
+            .coerceIn(RetentionEngine.MIN_STABILITY_SCALE, RetentionEngine.MAX_STABILITY_SCALE),
+        initialEncodingFactor = (prefs[KEY_PROFILE_INITIAL_ENCODING] ?: 1.0)
+            .coerceIn(RetentionEngine.MIN_INITIAL_ENCODING, RetentionEngine.MAX_INITIAL_ENCODING),
+        lapseRecoveryFactor = (prefs[KEY_PROFILE_LAPSE_RECOVERY] ?: 1.0)
+            .coerceIn(RetentionEngine.MIN_LAPSE_RECOVERY, RetentionEngine.MAX_LAPSE_RECOVERY),
+        totalObservations = (prefs[KEY_PROFILE_TOTAL_OBS] ?: 0).coerceAtLeast(0),
+        knownCount = (prefs[KEY_PROFILE_KNOWN_COUNT] ?: 0).coerceAtLeast(0),
+        vagueCount = (prefs[KEY_PROFILE_VAGUE_COUNT] ?: 0).coerceAtLeast(0),
+        forgotCount = (prefs[KEY_PROFILE_FORGOT_COUNT] ?: 0).coerceAtLeast(0),
+        ewmaResidual = (prefs[KEY_PROFILE_EWMA_RESIDUAL] ?: 0.0).coerceIn(-1.0, 1.0),
+        ewmaBrierError = (prefs[KEY_PROFILE_EWMA_BRIER] ?: 0.12).coerceIn(0.0, 1.0),
+        lastCalibratedAt = prefs[KEY_PROFILE_LAST_CALIBRATED_AT] ?: 0L
+    )
 
     val onboardingCompletedFlow: Flow<Boolean> = dataStore.data.combine(apiKeyFlow) { prefs, _ ->
         prefs[KEY_ONBOARDING_COMPLETED] ?: false
@@ -138,6 +166,30 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[KEY_ONBOARDING_COMPLETED] = completed }
     }
 
+    suspend fun updateMemoryProfile(profile: UserMemoryProfile) {
+        dataStore.edit {
+            it[KEY_PROFILE_DECAY_EXPONENT] = profile.decayExponent
+                .coerceIn(RetentionEngine.MIN_DECAY_EXPONENT, RetentionEngine.MAX_DECAY_EXPONENT)
+            it[KEY_PROFILE_STABILITY_SCALE] = profile.stabilityScale
+                .coerceIn(RetentionEngine.MIN_STABILITY_SCALE, RetentionEngine.MAX_STABILITY_SCALE)
+            it[KEY_PROFILE_INITIAL_ENCODING] = profile.initialEncodingFactor
+                .coerceIn(RetentionEngine.MIN_INITIAL_ENCODING, RetentionEngine.MAX_INITIAL_ENCODING)
+            it[KEY_PROFILE_LAPSE_RECOVERY] = profile.lapseRecoveryFactor
+                .coerceIn(RetentionEngine.MIN_LAPSE_RECOVERY, RetentionEngine.MAX_LAPSE_RECOVERY)
+            it[KEY_PROFILE_TOTAL_OBS] = profile.totalObservations.coerceAtLeast(0)
+            it[KEY_PROFILE_KNOWN_COUNT] = profile.knownCount.coerceAtLeast(0)
+            it[KEY_PROFILE_VAGUE_COUNT] = profile.vagueCount.coerceAtLeast(0)
+            it[KEY_PROFILE_FORGOT_COUNT] = profile.forgotCount.coerceAtLeast(0)
+            it[KEY_PROFILE_EWMA_RESIDUAL] = profile.ewmaResidual.coerceIn(-1.0, 1.0)
+            it[KEY_PROFILE_EWMA_BRIER] = profile.ewmaBrierError.coerceIn(0.0, 1.0)
+            it[KEY_PROFILE_LAST_CALIBRATED_AT] = profile.lastCalibratedAt
+        }
+    }
+
+    suspend fun resetMemoryProfile() {
+        updateMemoryProfile(UserMemoryProfile.DEFAULT)
+    }
+
     companion object {
         private val KEY_DAILY_GOAL = intPreferencesKey("daily_goal")
         private val KEY_RETENTION_THRESHOLD = floatPreferencesKey("retention_threshold")
@@ -157,5 +209,16 @@ class SettingsRepository(context: Context) {
         private val KEY_CUSTOM_ICON_LABEL = stringPreferencesKey("custom_icon_label")
         private val KEY_CUSTOM_ICON_VERSION = longPreferencesKey("custom_icon_version")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        private val KEY_PROFILE_DECAY_EXPONENT = doublePreferencesKey("profile_decay_exponent")
+        private val KEY_PROFILE_STABILITY_SCALE = doublePreferencesKey("profile_stability_scale")
+        private val KEY_PROFILE_INITIAL_ENCODING = doublePreferencesKey("profile_initial_encoding")
+        private val KEY_PROFILE_LAPSE_RECOVERY = doublePreferencesKey("profile_lapse_recovery")
+        private val KEY_PROFILE_TOTAL_OBS = intPreferencesKey("profile_total_obs")
+        private val KEY_PROFILE_KNOWN_COUNT = intPreferencesKey("profile_known_count")
+        private val KEY_PROFILE_VAGUE_COUNT = intPreferencesKey("profile_vague_count")
+        private val KEY_PROFILE_FORGOT_COUNT = intPreferencesKey("profile_forgot_count")
+        private val KEY_PROFILE_EWMA_RESIDUAL = doublePreferencesKey("profile_ewma_residual")
+        private val KEY_PROFILE_EWMA_BRIER = doublePreferencesKey("profile_ewma_brier")
+        private val KEY_PROFILE_LAST_CALIBRATED_AT = longPreferencesKey("profile_last_calibrated_at")
     }
 }

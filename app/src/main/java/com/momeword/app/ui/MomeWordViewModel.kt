@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.momeword.app.MomeWordApp
 import com.momeword.app.data.local.WordEntity
+import com.momeword.app.data.ai.AiAssistantClient
 import com.momeword.app.data.online.OnlineWordbookCatalogItem
 import com.momeword.app.data.repository.StudyQueueScope
 import com.momeword.app.domain.model.AccentPreference
@@ -499,7 +500,8 @@ class MomeWordViewModel(application: Application) : AndroidViewModel(application
         forceRegenerate: Boolean = false
     ) {
         viewModelScope.launch {
-            if (!forceRegenerate && !cachedOrigin.isNullOrBlank()) {
+            val cleanedCached = cachedOrigin?.let { AiAssistantClient.sanitizeIdiomOrigin(it) }.orEmpty()
+            if (!forceRegenerate && cleanedCached.isNotBlank()) {
                 _studyState.update {
                     it.copy(
                         idiomOriginModal = IdiomOriginModalState(
@@ -508,7 +510,7 @@ class MomeWordViewModel(application: Application) : AndroidViewModel(application
                             meaningZh = meaningZh,
                             parentWord = parentWord,
                             isLoading = false,
-                            originText = cachedOrigin
+                            originText = cleanedCached
                         )
                     )
                 }
@@ -892,6 +894,11 @@ class MomeWordViewModel(application: Application) : AndroidViewModel(application
 
     fun completeOnboarding() = viewModelScope.launch {
         settingsRepo.setOnboardingCompleted(true)
+    }
+
+    fun resetMemoryProfile() = viewModelScope.launch {
+        settingsRepo.resetMemoryProfile()
+        _toastEvents.tryEmit("个人动态记忆曲线已重置为基准参数")
     }
 
     fun saveAiConfig(preset: AiProviderPreset, baseUrl: String, modelName: String, apiKey: String) {

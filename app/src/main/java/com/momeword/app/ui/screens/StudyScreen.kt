@@ -457,6 +457,7 @@ fun StudyScreen(
             currentRetention = target.retention,
             lastReviewedAt = target.lastReviewedAt,
             threshold = settings.retentionThreshold,
+            memoryProfile = settings.memoryProfile,
             onDismiss = { scheduleTarget = null },
             onConfirm = { inPlan, mode, customAt, customLabel ->
                 onUpdateSchedule(target.itemType, target.itemId, inPlan, mode, customAt, customLabel)

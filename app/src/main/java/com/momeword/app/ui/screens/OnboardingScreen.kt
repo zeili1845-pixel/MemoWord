@@ -74,12 +74,18 @@ import androidx.compose.ui.unit.sp
 import com.momeword.app.data.online.OnlineWordbookCatalogItem
 import com.momeword.app.domain.model.AccentPreference
 import com.momeword.app.domain.model.AiProviderPreset
+import com.momeword.app.domain.model.RecallRating
+import com.momeword.app.domain.model.RetentionEngine
+import com.momeword.app.domain.model.UserMemoryProfile
 import com.momeword.app.domain.model.UserSettingsUi
 import com.momeword.app.domain.model.WordbookSummaryUi
 import com.momeword.app.notification.ReviewNotificationHelper
+import com.momeword.app.ui.components.AdaptiveCurveVisualizerCanvas
+import com.momeword.app.ui.components.DoubleBezelCard
 import com.momeword.app.ui.components.EditorialTag
 import com.momeword.app.ui.components.LiquidGlassAmbientBackdrop
 import com.momeword.app.ui.components.LiquidGlassSurface
+import com.momeword.app.ui.components.NestedIslandCtaButton
 import com.momeword.app.ui.motion.BilateralHairlineRule
 import com.momeword.app.ui.motion.FourPointStarVector
 import com.momeword.app.ui.motion.MotionTokens
@@ -89,6 +95,7 @@ import com.momeword.app.ui.theme.MomeTheme
 import com.momeword.app.ui.theme.TabularMonoFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -136,7 +143,7 @@ fun OnboardingScreen(
     fun navigateToStep(next: Int) {
         if (next == currentStep) return
         lastStep = currentStep
-        currentStep = next.coerceIn(0, 3)
+        currentStep = next.coerceIn(0, 4)
     }
 
     fun finishWithCeremony() {
@@ -169,8 +176,9 @@ fun OnboardingScreen(
         Text(
             text = when (currentStep) {
                 0 -> "M"
-                1 -> "02"
+                1 -> "R"
                 2 -> "03"
+                3 -> "04"
                 else -> "AI"
             },
             fontFamily = EditorialSerifFamily,
@@ -190,10 +198,10 @@ fun OnboardingScreen(
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            // Top Rail: rounded back button + 4 horizontal step pill bars + "跳过引导"
+            // Top Rail: rounded back button + 5 horizontal step pill bars + "跳过引导"
             OnboardingTopStepRail(
                 currentStep = currentStep,
-                totalSteps = 4,
+                totalSteps = 5,
                 onBackStep = if (currentStep > 0) ({ navigateToStep(currentStep - 1) }) else null,
                 onSkip = { finishWithCeremony() }
             )
@@ -228,7 +236,12 @@ fun OnboardingScreen(
                                 onSkip = { finishWithCeremony() }
                             )
 
-                            1 -> OnboardingActPreferences(
+                            1 -> OnboardingActAdaptiveCurve(
+                                threshold = settings.retentionThreshold,
+                                onNext = { navigateToStep(2) }
+                            )
+
+                            2 -> OnboardingActPreferences(
                                 settings = settings,
                                 onUpdateDailyGoal = onUpdateDailyGoal,
                                 onUpdateAccent = onUpdateAccent,
@@ -237,15 +250,15 @@ fun OnboardingScreen(
                                 onUpdateIncludeIdioms = onUpdateIncludeIdioms,
                                 onSpeakSampleSentence = onSpeakSampleSentence,
                                 onRequestNotificationPermission = onRequestNotificationPermission,
-                                onNext = { navigateToStep(2) }
+                                onNext = { navigateToStep(3) }
                             )
 
-                            2 -> OnboardingActWordbookPicker(
+                            3 -> OnboardingActWordbookPicker(
                                 wordbooks = wordbooks,
                                 onlineCatalog = onlineCatalog,
                                 downloadingBookId = downloadingBookId,
                                 onDownloadOnlineBook = onDownloadOnlineBook,
-                                onNext = { navigateToStep(3) }
+                                onNext = { navigateToStep(4) }
                             )
 
                             else -> OnboardingActAiSetup(
@@ -669,7 +682,7 @@ private fun OnboardingActWelcome(
 
             val pillars = listOf(
                 Triple("01", "免密钥开箱双语词典", "不配 API Key 也能自动直显英文释义、常考/生义、词性变形、自然例句朗读与常用词组，并永久本地离线缓存。"),
-                Triple("02", "连续记忆留存曲线与自由定时", "采用 FSRS 幂律遗忘模型实时量化留存率，支持为任意单词、词组与俗语单独设定系统托管或精准自由定时。"),
+                Triple("02", "动态自适应个人记忆曲线", "拒绝「千人一面」的静态遗忘曲线：你每一次点击「认识 / 模糊 / 遗忘」都会在线校准你的专属衰减斜率 α 与稳定度倍率 κ，并支持自由定时。"),
                 Triple("03", "BYOK AI 词根联想与英语私教", "可自带 DeepSeek / OpenAI / Gemini 等密钥，解锁词根辨析、趣味巧记、俗语「问起源」与学习状态感知对话。")
             )
             val anims = listOf(p1, p2, p3)
@@ -735,7 +748,7 @@ private fun OnboardingActWelcome(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "开始快速配置（3 步 · 约 30 秒）",
+                        text = "了解动态曲线并开始配置（4 步）",
                         style = MaterialTheme.typography.labelLarge,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -767,6 +780,306 @@ private fun OnboardingActWelcome(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun OnboardingActAdaptiveCurve(
+    threshold: Float,
+    onNext: () -> Unit
+) {
+    val palette = MomeTheme.palette
+    var demoProfile by remember { mutableStateOf(UserMemoryProfile.DEFAULT) }
+    val demoPortrait = remember(demoProfile) { RetentionEngine.summarizePortrait(demoProfile) }
+    val demoNow = remember { System.currentTimeMillis() }
+
+    fun simulateFeedback(rating: RecallRating) {
+        // Simulate a realistic elapsed interval (~2.4 days on 2.0d stability) through the real engine
+        val simulatedLastReview = demoNow - (2.4 * 86_400_000.0).toLong()
+        demoProfile = RetentionEngine.calibrateProfile(
+            currentProfile = demoProfile,
+            currentStabilityDays = 2.0,
+            currentDifficulty = 5.0,
+            currentLapses = if (rating == RecallRating.FORGOT) 1 else 0,
+            lastReviewedAt = simulatedLastReview,
+            rating = rating,
+            nowMillis = demoNow
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.accentSoft)
+                        .border(0.75.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "ADAPTIVE MEMORY CURVE",
+                        fontFamily = TabularMonoFamily,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.4.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.accent
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "因人而异的动态记忆曲线",
+                fontFamily = EditorialSerifFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
+                color = palette.inkPrimary
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "单一的固定遗忘曲线只能反映群体均值，无法刻画你的真实记忆画像。MomeWord 会持续采纳你每次背词时的「认识 / 模糊 / 遗忘」反馈，在线修正属于你的专属衰减曲线。",
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 13.sp,
+                color = palette.inkSecondary,
+                lineHeight = 20.sp
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            // Interactive Live Curve Simulator powered by the real RetentionEngine!
+            DoubleBezelCard(
+                outerRadius = 24.dp,
+                bezelPadding = 5.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = demoPortrait.archetypeLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.inkPrimary
+                            )
+                            EditorialTag(
+                                text = demoPortrait.badgeTag,
+                                containerColor = palette.accentSoft,
+                                contentColor = palette.accent
+                            )
+                        }
+                        if (demoProfile.isCalibrated) {
+                            Text(
+                                text = "重置演示",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkTertiary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { demoProfile = UserMemoryProfile.DEFAULT }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "α=${String.format(Locale.US, "%.2f", demoProfile.decayExponent)}  ·  κ=${String.format(Locale.US, "%.2f", demoProfile.stabilityScale)}×  ·  λ=${String.format(Locale.US, "%.2f", demoProfile.lapseRecoveryFactor)}  ·  演示 ${demoProfile.totalObservations} 次",
+                        fontFamily = TabularMonoFamily,
+                        fontSize = 11.sp,
+                        color = palette.inkSecondary
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                    AdaptiveCurveVisualizerCanvas(
+                        profile = demoProfile,
+                        threshold = threshold,
+                        referenceStabilityDays = 2.0,
+                        height = 116.dp
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "点按下方按钮，实时体验算法如何重塑你的曲线：",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.inkTertiary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DemoRatingChip(
+                            label = "遗忘",
+                            sub = "收紧提醒",
+                            tint = palette.dangerCrimson,
+                            softBg = palette.dangerCrimsonSoft,
+                            onClick = { simulateFeedback(RecallRating.FORGOT) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        DemoRatingChip(
+                            label = "模糊",
+                            sub = "温和巩固",
+                            tint = palette.warningAmber,
+                            softBg = palette.warningAmberSoft,
+                            onClick = { simulateFeedback(RecallRating.VAGUE) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        DemoRatingChip(
+                            label = "认识",
+                            sub = "放缓衰减",
+                            tint = palette.safeGreen,
+                            softBg = palette.safeGreenSoft,
+                            onClick = { simulateFeedback(RecallRating.KNOWN) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // 3-State Calibration Mechanics Explanation Card
+            DoubleBezelCard(
+                outerRadius = 22.dp,
+                bezelPadding = 4.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "三态自评如何持续刻画你的记忆画像",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.inkPrimary
+                    )
+                    CalibrationMechanismRow(
+                        badge = "认识",
+                        badgeColor = palette.safeGreen,
+                        badgeSoft = palette.safeGreenSoft,
+                        detail = "长间隔后准确回忆会降低衰减指数 α 并提高稳定度倍率 κ，自动拉长复习间距，减少重复刷词。"
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
+                    CalibrationMechanismRow(
+                        badge = "模糊",
+                        badgeColor = palette.warningAmber,
+                        badgeSoft = palette.warningAmberSoft,
+                        detail = "以半留存残差 (y=0.52) 识别「似曾相识」临界点，温和收紧曲线与恢复系数 λ，趁未彻底遗忘前精准补强。"
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = palette.hairline)
+                    CalibrationMechanismRow(
+                        badge = "遗忘",
+                        badgeColor = palette.dangerCrimson,
+                        badgeSoft = palette.dangerCrimsonSoft,
+                        detail = "即时捕获高估区间，提高衰减斜率 α 并缩短失误回访间隔，让后续提醒迅速贴合你的真实节奏。"
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "全部校准均在本地实时计算、零数据上传；进入主界面后可随时在首页「日程」与「设置」查看或重置画像。",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkTertiary,
+                lineHeight = 18.sp
+            )
+        }
+
+        NestedIslandCtaButton(
+            text = "下一步：设定学习节律与发音",
+            onClick = onNext,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 18.dp, bottom = 12.dp)
+        )
+    }
+}
+
+@Composable
+private fun DemoRatingChip(
+    label: String,
+    sub: String,
+    tint: Color,
+    softBg: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(softBg)
+            .border(0.9.dp, tint.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = tint
+        )
+        Text(
+            text = sub,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            color = tint.copy(alpha = 0.80f)
+        )
+    }
+}
+
+@Composable
+private fun CalibrationMechanismRow(
+    badge: String,
+    badgeColor: Color,
+    badgeSoft: Color,
+    detail: String
+) {
+    val palette = MomeTheme.palette
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(badgeSoft)
+                .border(0.75.dp, badgeColor.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        ) {
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = badgeColor
+            )
+        }
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkSecondary,
+            lineHeight = 18.sp,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
